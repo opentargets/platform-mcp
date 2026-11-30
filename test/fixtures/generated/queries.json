@@ -3,7 +3,7 @@
   "queries": [
     {
       "label": "meta",
-      "query": "query { meta { name apiVersion { x y z } dataVersion { year month iteration } } }",
+      "query": "query { meta { name apiVersion { year month revision } dataVersion { year month revision } } }",
       "variables": null
     },
     {

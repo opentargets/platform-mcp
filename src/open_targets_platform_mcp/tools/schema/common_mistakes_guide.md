@@ -31,7 +31,7 @@ Alternatively, you can inline the values directly (no variables needed):
 
 ## 1. Wrong argument names for root queries (use specific ID parameter, NOT generic "id"):
    ❌ target(id: "ENSG...")           →  ✅ target(ensemblId: "ENSG...")
-   ❌ disease(id: "EFO_...")          →  ✅ disease(efoId: "EFO_...")
+   ❌ disease(id: "MONDO_...")        →  ✅ disease(efoId: "MONDO_...")  (efoId takes MONDO and EFO IDs)
    ❌ variant(id: "1_123_A_G")        →  ✅ variant(variantId: "1_123_A_G")
    ❌ drug(id: "CHEMBL...")           →  ✅ drug(chemblId: "CHEMBL...")
 
@@ -40,10 +40,13 @@ Alternatively, you can inline the values directly (no variables needed):
    ❌ target { name }                 →  ✅ target { approvedName }
    ❌ drug { chemblId }               →  ✅ drug { id }  (chemblId IS the id)
    ❌ study { studyId }               →  ✅ study { id }  (studyId IS the id)
+   ❌ variant { id }                  →  ✅ variant { variantId }
+   ❌ credibleSet { studyLocusId }    →  ✅ credibleSet { credibleSetId }
 
 ## 3. Non-existent root queries:
    ❌ variantInfo(...)                →  ✅ variant(variantId: ...)
-   ❌ variants(variantIds: [...])     →  Use batch_query with variant() instead
+   ❌ target { knownDrugs }           →  ✅ target { drugAndClinicalCandidates(page: {index: 0, size: 10}) { count rows { drug { id name } maxClinicalStage } } }
+   ❌ disease { knownDrugs }          →  ✅ disease { drugAndClinicalCandidates(page: {index: 0, size: 10}) { count rows { drug { id name } maxClinicalStage } } }
 
 ## 4. Fields requiring subselections (cannot query scalar-style):
    ❌ target { proteinIds }           →  ✅ target { proteinIds { id source } }
@@ -66,14 +69,13 @@ Alternatively, you can inline the values directly (no variables needed):
         drug(chemblId: "CHEMBL1201583") {
             id
             name
-            maximumClinicalTrialPhase
-            hasBeenWithdrawn
+            maximumClinicalStage
         }
     }
 
-## Example 3 - Disease query showing correct argument (efoId) and pagination with associatedTargets:
+## Example 3 - Disease query showing correct argument (efoId) and offset pagination with associatedTargets:
     query {
-        disease(efoId: "EFO_0000311") {
+        disease(efoId: "MONDO_0004992") {
             id
             name
             associatedTargets(page: {index: 0, size: 10}) {
@@ -89,7 +91,7 @@ Alternatively, you can inline the values directly (no variables needed):
 ## Example 4 - Variant query showing correct argument (variantId) instead of wrong "id" or "variantInfo":
     query {
         variant(variantId: "19_44908822_C_T") {
-            id
+            variantId
             rsIds
             mostSevereConsequence { id label }
         }

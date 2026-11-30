@@ -2,6 +2,11 @@
 
     uv run python test/fixtures/generated/generate_fixtures.py
 
+Set OTP_FIXTURE_API_URL to capture from another API, e.g. staging ahead
+of a release:
+
+    OTP_FIXTURE_API_URL=https://api.staging.platform.opentargets.org/api/v4/graphql
+
 Reads queries from queries.json in the same directory.
 Writes:
   test/fixtures/generated/graphql_cassette.json  – stored query/response pairs
@@ -12,6 +17,7 @@ Both output files are auto-generated and must not be edited manually.
 
 import asyncio
 import json
+import os
 from pathlib import Path
 
 from gql import Client, GraphQLRequest
@@ -19,7 +25,7 @@ from gql.transport.aiohttp import AIOHTTPTransport
 from gql.transport.exceptions import TransportQueryError
 from graphql import print_ast, print_schema
 
-API_URL = "https://api.platform.opentargets.org/api/v4/graphql"
+API_URL = os.environ.get("OTP_FIXTURE_API_URL", "https://api.platform.opentargets.org/api/v4/graphql")
 GENERATED_DIR = Path(__file__).parent
 QUERIES_PATH = GENERATED_DIR / "queries.json"
 CASSETTE_PATH = GENERATED_DIR / "graphql_cassette.json"
