@@ -20,6 +20,7 @@ import pytest
 
 MODERN = "2026-07-28"
 LEGACY = "2025-06-18"
+METHOD_NOT_FOUND = -32601
 
 # Mirrors the probe Claude Code sends when it opens a connection.
 MODERN_META = {
@@ -117,6 +118,34 @@ class TestModernProtocol:
             assert "tools" in result["capabilities"]
             server_info = result["_meta"]["io.modelcontextprotocol/serverInfo"]
             assert server_info["name"].startswith("Model Context Protocol server for Open Targets Platform")
+
+    async def test_subscriptions_listen_is_disabled(self, http_app):
+        """Static tools, so no listen streams held open per connection."""
+        async with _serve(http_app) as http_client:
+            response = await _post(
+                http_client,
+                {"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": MODERN_META}},
+                MODERN,
+                modern_headers=True,
+            )
+            capabilities = _parse(response)["result"]["capabilities"]
+            assert not capabilities.get("tools", {}).get("listChanged", False)
+            assert not capabilities.get("prompts", {}).get("listChanged", False)
+            assert not capabilities.get("resources", {}).get("listChanged", False)
+            assert not capabilities.get("resources", {}).get("subscribe", False)
+
+            response = await _post(
+                http_client,
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "subscriptions/listen",
+                    "params": {"_meta": MODERN_META, "notifications": {"toolsListChanged": True}},
+                },
+                MODERN,
+                modern_headers=True,
+            )
+            assert _parse(response)["error"]["code"] == METHOD_NOT_FOUND
 
     async def test_tools_list_and_call_without_handshake(self, http_app):
         async with _serve(http_app) as http_client:
