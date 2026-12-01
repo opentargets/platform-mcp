@@ -5,6 +5,7 @@ from collections.abc import Callable
 from importlib import metadata, resources
 from typing import Any
 
+import fastmcp
 from fastmcp import FastMCP
 from fastmcp.server.middleware.timing import DetailedTimingMiddleware
 from mcp.types import Icon
@@ -37,6 +38,13 @@ async def create_server() -> FastMCP:
     """
     favicon_bytes = resources.files("open_targets_platform_mcp.static").joinpath("favicon.png").read_bytes()
     data_uri = f"data:image/png;base64,{base64.b64encode(favicon_bytes).decode('utf-8')}"
+
+    # Our tool list never changes at runtime, so there are no change events to
+    # deliver. Left on (fastmcp >= 4.2.5 default), every 2026-07-28 client that
+    # supports it would hold a `subscriptions/listen` request open for its whole
+    # connection, tying up Cloud Run concurrency and hitting request timeouts.
+    # Read when FastMCP() is constructed, so it must be set before that.
+    fastmcp.settings.enable_subscriptions_listen = False
 
     mcp = FastMCP(
         name=settings.server_name,
