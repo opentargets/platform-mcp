@@ -1,5 +1,5 @@
 {
-  "_comment": "AUTO-GENERATED \u2014 DO NOT EDIT MANUALLY. Regenerate with: uv run python test/fixtures/generated/generate_fixtures.py",
+  "_comment": "AUTO-GENERATED \u2014 DO NOT EDIT MANUALLY. Regenerate with: uv run python scripts/generate_fixtures.py",
   "records": [
     {
       "request": {

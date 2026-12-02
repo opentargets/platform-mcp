@@ -1,4 +1,4 @@
-# AUTO-GENERATED — DO NOT EDIT MANUALLY. Regenerate with: uv run python test/fixtures/generated/generate_fixtures.py
+# AUTO-GENERATED — DO NOT EDIT MANUALLY. Regenerate with: uv run python scripts/generate_fixtures.py
 
 """
 Significant adverse events associated with drugs sharing the same pharmacological target. This

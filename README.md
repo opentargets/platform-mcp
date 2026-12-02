@@ -247,7 +247,7 @@ Tests exercise the server through the [fastmcp](https://gofastmcp.com/) in-proce
 Real API responses are recorded once into a cassette file (`test/fixtures/generated/graphql_cassette.json`) by running the generator script against the live API. During normal test runs the cassette is replayed deterministically, so tests are fast, reproducible, and do not depend on network availability. The cassette is regenerated intentionally when new queries are needed:
 
 ```bash
-uv run python test/fixtures/generated/generate_fixtures.py
+uv run python scripts/generate_fixtures.py
 ```
 
 To run tests against the live API instead of the cassette:
