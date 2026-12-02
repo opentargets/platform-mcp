@@ -1,23 +1,23 @@
 {
-  "_comment": "AUTO-GENERATED \u2014 DO NOT EDIT MANUALLY. Regenerate with: uv run python test/fixtures/generated/generate_fixtures.py",
+  "_comment": "AUTO-GENERATED \u2014 DO NOT EDIT MANUALLY. Regenerate with: uv run python scripts/generate_fixtures.py",
   "records": [
     {
       "request": {
-        "query": "{\n  meta {\n    name\n    apiVersion {\n      x\n      y\n      z\n    }\n    dataVersion {\n      year\n      month\n      iteration\n    }\n  }\n}",
+        "query": "{\n  meta {\n    name\n    apiVersion {\n      year\n      month\n      revision\n    }\n    dataVersion {\n      year\n      month\n      revision\n    }\n  }\n}",
         "variables": null
       },
       "response": {
         "meta": {
-          "name": "Open Targets GraphQL & REST API Beta",
+          "name": "Open Targets platform API 26.12.0-dev.transcripts.32",
           "apiVersion": {
-            "x": "26",
-            "y": "03",
-            "z": "1"
+            "year": "26",
+            "month": "12",
+            "revision": "0"
           },
           "dataVersion": {
             "year": "26",
-            "month": "03",
-            "iteration": null
+            "month": "12",
+            "revision": ""
           }
         }
       }
@@ -72,11 +72,15 @@
       },
       "response": {
         "search": {
-          "total": 1552,
+          "total": 1311,
           "hits": [
             {
               "id": "ENSG00000012048",
               "entity": "target"
+            },
+            {
+              "id": "MONDO_0003582",
+              "entity": "disease"
             },
             {
               "id": "MONDO_0700268",
@@ -87,92 +91,28 @@
               "entity": "disease"
             },
             {
-              "id": "MONDO_0003582",
-              "entity": "disease"
-            },
-            {
-              "id": "Orphanet_145",
-              "entity": "disease"
-            },
-            {
-              "id": "gtex_tx_liver_enst00000357654",
-              "entity": "study"
-            },
-            {
               "id": "MONDO_0011450",
               "entity": "disease"
             },
             {
-              "id": "gtex_leafcutter_adipose_visceral_17_43104956_43106478_clu_39870_-",
+              "id": "qts000055_qtd001006_afr_lcl_ge_lcl_ensg00000012048",
               "entity": "study"
             },
             {
-              "id": "fairfax_2014_microarray_monocyte_naive_ilmn_2311089",
+              "id": "qts000055_qtd001008_afr_lcl_tx_lcl_enst00000644379",
               "entity": "study"
             },
             {
-              "id": "fairfax_2014_microarray_monocyte_naive_ilmn_1738027",
+              "id": "FINNGEN_MULTIOME_V1_ge_l1_PBMC_ENSG00000012048",
               "entity": "study"
             },
             {
-              "id": "fairfax_2014_microarray_monocyte_ifn24_ilmn_2311089",
+              "id": "qts000015_qtd000141_gtex_v10_ge_artery_tibial_ensg00000012048",
               "entity": "study"
             },
             {
-              "id": "EFO_0011021",
-              "entity": "disease"
-            },
-            {
-              "id": "fairfax_2014_microarray_monocyte_lps24_ilmn_1738027",
+              "id": "qts000055_qtd001011_afr_lcl_majiq_lcl_ensg00000012048_t_43115726-43115779_43115779-43121558",
               "entity": "study"
-            },
-            {
-              "id": "fairfax_2014_microarray_monocyte_lps24_ilmn_2311089",
-              "entity": "study"
-            },
-            {
-              "id": "hipsci_ge_ipsc_ensg00000012048",
-              "entity": "study"
-            },
-            {
-              "id": "cedar_microarray_transverse_colon_ilmn_2311089",
-              "entity": "study"
-            },
-            {
-              "id": "fairfax_2012_microarray_b-cell_cd19_ilmn_1738027",
-              "entity": "study"
-            },
-            {
-              "id": "cedar_microarray_neutrophil_cd15_ilmn_2311089",
-              "entity": "study"
-            },
-            {
-              "id": "cedar_microarray_neutrophil_cd15_ilmn_1738027",
-              "entity": "study"
-            },
-            {
-              "id": "fairfax_2014_microarray_monocyte_lps2_ilmn_2311089",
-              "entity": "study"
-            },
-            {
-              "id": "gilchrist_2021_microarray_nk-cell_naive_ilmn_2311089",
-              "entity": "study"
-            },
-            {
-              "id": "gilchrist_2021_microarray_nk-cell_naive_ilmn_1738027",
-              "entity": "study"
-            },
-            {
-              "id": "MONDO_0004992",
-              "entity": "disease"
-            },
-            {
-              "id": "ENSG00000267595",
-              "entity": "target"
-            },
-            {
-              "id": "OTAR_0000017",
-              "entity": "disease"
             }
           ]
         }
@@ -187,30 +127,22 @@
       },
       "response": {
         "search": {
-          "total": 124,
+          "total": 116,
           "hits": [
             {
               "id": "CHEMBL25",
               "entity": "drug"
             },
             {
-              "id": "HP_0012042",
-              "entity": "disease"
+              "id": "CHEMBL1771",
+              "entity": "drug"
             },
             {
-              "id": "ENSG00000073756",
-              "entity": "target"
-            },
-            {
-              "id": "ENSG00000095303",
-              "entity": "target"
+              "id": "CHEMBL1200879",
+              "entity": "drug"
             },
             {
               "id": "EFO_0005211",
-              "entity": "disease"
-            },
-            {
-              "id": "MONDO_0005178",
               "entity": "disease"
             },
             {
@@ -218,75 +150,23 @@
               "entity": "disease"
             },
             {
-              "id": "MP_0001914",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_1001375",
-              "entity": "disease"
-            },
-            {
               "id": "HP_0003418",
               "entity": "disease"
             },
             {
+              "id": "MONDO_0024644",
+              "entity": "disease"
+            },
+            {
+              "id": "EFO_0000556",
+              "entity": "disease"
+            },
+            {
+              "id": "MONDO_1060198",
+              "entity": "disease"
+            },
+            {
               "id": "MONDO_0004247",
-              "entity": "disease"
-            },
-            {
-              "id": "MP_0001845",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0007013",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0012735",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0004607",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0001945",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0009846",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_1000985",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0003419",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0009454",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0003326",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0010072",
-              "entity": "disease"
-            },
-            {
-              "id": "Orphanet_733",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0005672",
-              "entity": "disease"
-            },
-            {
-              "id": "MONDO_0021108",
               "entity": "disease"
             }
           ]
@@ -302,10 +182,18 @@
       },
       "response": {
         "search": {
-          "total": 85,
+          "total": 106,
           "hits": [
             {
               "id": "CHEMBL521",
+              "entity": "drug"
+            },
+            {
+              "id": "CHEMBL112",
+              "entity": "drug"
+            },
+            {
+              "id": "CHEMBL154",
               "entity": "drug"
             },
             {
@@ -317,91 +205,23 @@
               "entity": "disease"
             },
             {
-              "id": "EFO_0021158",
-              "entity": "disease"
-            },
-            {
               "id": "HP_0003418",
               "entity": "disease"
             },
             {
-              "id": "EFO_0004616",
+              "id": "EFO_0021158",
               "entity": "disease"
             },
             {
-              "id": "EFO_0000706",
+              "id": "MONDO_0005416",
               "entity": "disease"
             },
             {
-              "id": "HP_0012532",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0004607",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0002609",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0001945",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0009846",
+              "id": "MONDO_0011429",
               "entity": "disease"
             },
             {
               "id": "HP_0003419",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0003326",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0010072",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0009582",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0001742",
-              "entity": "disease"
-            },
-            {
-              "id": "MONDO_0002258",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_0007214",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0002829",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_1000652",
-              "entity": "disease"
-            },
-            {
-              "id": "EFO_1001139",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0001643",
-              "entity": "disease"
-            },
-            {
-              "id": "HP_0100607",
-              "entity": "disease"
-            },
-            {
-              "id": "MONDO_0002815",
               "entity": "disease"
             }
           ]
@@ -416,7 +236,7 @@
         }
       },
       "response": {
-        "_error": "{'message': \"Variable '$ensemblId' expected value of type 'String!' but got: 12345. Reason: String value expected (line 1, column 19):\\nquery TargetQuery($ensemblId: String!) {\\n                  ^\", 'locations': [{'line': 1, 'column': 19}]}",
+        "_error": "{'message': 'Invalid value for argument \"ensemblId\", expected type \"String\"', 'locations': [{'line': 2, 'column': 10}]}",
         "_error_type": "TransportQueryError"
       }
     },
@@ -426,7 +246,7 @@
         "variables": null
       },
       "response": {
-        "_error": "{'message': \"Cannot query field 'nonExistentField' on type 'Query'. (line 2, column 3):\\n  nonExistentField\\n  ^\", 'locations': [{'line': 2, 'column': 3}]}",
+        "_error": "{'message': 'Unknown field \"nonExistentField\" on type \"Query\".', 'locations': [{'line': 2, 'column': 3}]}",
         "_error_type": "TransportQueryError"
       }
     },
@@ -438,7 +258,7 @@
         }
       },
       "response": {
-        "_error": "{'message': \"Variable '$ensemblId' of type 'Int!' used in position expecting type 'String!'. (line 1, column 19):\\nquery TargetQuery($ensemblId: Int!) {\\n                  ^\\n (line 2, column 21):\\n  target(ensemblId: $ensemblId) {\\n                    ^\", 'locations': [{'line': 1, 'column': 19}, {'line': 2, 'column': 21}]}",
+        "_error": "{'message': 'Invalid value for argument \"ensemblId\", expected type \"String\"', 'locations': [{'line': 2, 'column': 10}]}",
         "_error_type": "TransportQueryError"
       }
     }

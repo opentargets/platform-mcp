@@ -55,7 +55,7 @@ Step 4: EXECUTE
 
 REQUIRED IDENTIFIER FORMATS:
 - Targets/Genes: ENSEMBL IDs (e.g., "ENSG00000139618")
-- Diseases: EFO IDs (e.g., "EFO_0000305") or MONDO IDs (e.g., "MONDO_0007254")
+- Diseases: MONDO IDs for most diseases (e.g., "MONDO_0007254"), EFO IDs for traits and measurements (e.g., "EFO_0004340")
 - Drugs: ChEMBL IDs (e.g., "CHEMBL1201583")
 - Variants: "chr_pos_ref_alt" format (e.g., "19_44908822_C_T") or rsIDs (e.g., "rs7412")
 - Studies: Study IDs (e.g., "GCST90002357")
