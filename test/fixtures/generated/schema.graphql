@@ -406,7 +406,7 @@ type ClinicalDiseaseListItem {
   diseaseFromSource: String!
 
   """Disease in the clinical report."""
-  disease: Disease!
+  disease: Disease
 }
 
 """
@@ -1727,6 +1727,12 @@ type DiseaseAssociation {
   Association scores computed for every datasource (e.g., IMPC, ChEMBL, Gene2Phenotype).
   """
   datasourceScores: [Score!]!
+
+  """
+  Association scores computed for every datatype (e.g., genetic association, literature),
+  combining the scores of the datasources in each datatype.
+  """
+  datatypeScores: [Score!]!
 
   """Associated disease entity."""
   disease: Disease
@@ -6635,14 +6641,16 @@ type Sample {
   sampleSize: Int!
 }
 
-"""A score for a datasource, used in association scoring."""
+"""A score for a datasource or datatype, used in association scoring."""
 type Score {
-  """Identifier of the Datasource (e.g., `impc`, `chembl`)."""
+  """
+  Identifier of the datasource (e.g., `impc`, `chembl`) or datatype (e.g., `literature`).
+  """
   id: String!
 
   """
-  Association score for the Datasource. Scores are normalized to a range of 0-1. The higher
-  the score, the stronger the association.
+  Association score for the datasource or datatype. Scores are normalized to a range of 0-1.
+  The higher the score, the stronger the association.
   """
   score: Float!
 }
@@ -7611,6 +7619,12 @@ type TargetAssociation {
   Association scores computed for every datasource (e.g., IMPC, ChEMBL, Gene2Phenotype).
   """
   datasourceScores: [Score!]!
+
+  """
+  Association scores computed for every datatype (e.g., genetic association, literature),
+  combining the scores of the datasources in each datatype.
+  """
+  datatypeScores: [Score!]!
 
   """Associated target entity."""
   target: Target
