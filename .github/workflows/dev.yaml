@@ -22,7 +22,7 @@ jobs:
       GCP_SERVICE_PROJECT_ID: open-targets-mcp-dev
       GCP_REGION: europe-west1
       GCP_AR_REPO: platform-mcp
-      GCP_SERVICE: paul-test
+      GCP_SERVICE: open-targets-platform-mcp
 
     steps:
       - id: set-envs
