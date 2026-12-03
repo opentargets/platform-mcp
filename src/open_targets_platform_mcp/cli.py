@@ -7,11 +7,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from open_targets_platform_mcp import __dist_name__, __version__
 from open_targets_platform_mcp.create_server import create_server
-from open_targets_platform_mcp.settings import TransportType, settings
+from open_targets_platform_mcp.settings import DEFAULT_SERVER_NAME, TransportType, settings
 
-app = typer.Typer(
-    help=f"Model Context Protocol server for Open Targets Platform version {__version__}",
-)
+app = typer.Typer(help=DEFAULT_SERVER_NAME)
 
 
 def _version_callback(value: bool) -> None:
