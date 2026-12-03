@@ -135,7 +135,7 @@ Configure the server using environment variables (all prefixed with `OTP_MCP_`).
 | Environment Variable | CLI Option | Description | Default |
 |---------------------|------------|-------------|---------|
 | `OTP_MCP_API_ENDPOINT` | `--api` | Open Targets Platform API endpoint URL | `https://api.2612.platform.opentargets.org/graphql` |
-| `OTP_MCP_SERVER_NAME` | `--name` | Server name displayed in MCP | `"Model Context Protocol server for Open Targets Platform"` |
+| `OTP_MCP_SERVER_NAME` | `--name` | Server name displayed in MCP | `"Model Context Protocol server (version <server version>) for Open Targets Platform (version 26.12)"` |
 | `OTP_MCP_TRANSPORT` | `--transport` | Transport type: `stdio` or `http` | `http` |
 | `OTP_MCP_HTTP_HOST` | `--host` | HTTP server host (only used with `http` transport) | `localhost` |
 | `OTP_MCP_HTTP_PORT` | `--port` | HTTP server port (only used with `http` transport) | `8000` |
