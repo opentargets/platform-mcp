@@ -26,7 +26,7 @@ from gql.transport.aiohttp import AIOHTTPTransport
 from gql.transport.exceptions import TransportQueryError
 from graphql import print_ast, print_schema
 
-DEFAULT_API_URL = "https://api.platform.opentargets.org/api/v4/graphql"
+DEFAULT_API_URL = "https://api.platform.opentargets.org/graphql"
 DEFAULT_TIMEOUT = 30.0
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
