@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="OTP_MCP_", frozen=False, validate_assignment=True)
 
-    api_endpoint: HttpUrl = HttpUrl("https://api.platform.opentargets.org/graphql")
+    api_endpoint: HttpUrl = HttpUrl("https://api.2612.platform.opentargets.org/graphql")
     api_call_timeout: int = 30
     server_name: str = f"Model Context Protocol server for Open Targets Platform version {__version__}"
     transport: TransportType = TransportType.HTTP

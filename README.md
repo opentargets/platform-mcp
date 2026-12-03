@@ -134,7 +134,7 @@ Configure the server using environment variables (all prefixed with `OTP_MCP_`).
 
 | Environment Variable | CLI Option | Description | Default |
 |---------------------|------------|-------------|---------|
-| `OTP_MCP_API_ENDPOINT` | `--api` | Open Targets Platform API endpoint URL | `https://api.platform.opentargets.org/graphql` |
+| `OTP_MCP_API_ENDPOINT` | `--api` | Open Targets Platform API endpoint URL | `https://api.2612.platform.opentargets.org/graphql` |
 | `OTP_MCP_SERVER_NAME` | `--name` | Server name displayed in MCP | `"Model Context Protocol server for Open Targets Platform"` |
 | `OTP_MCP_TRANSPORT` | `--transport` | Transport type: `stdio` or `http` | `http` |
 | `OTP_MCP_HTTP_HOST` | `--host` | HTTP server host (only used with `http` transport) | `localhost` |
@@ -143,8 +143,6 @@ Configure the server using environment variables (all prefixed with `OTP_MCP_`).
 | `OTP_MCP_API_CALL_TIMEOUT` | `--timeout` | Request timeout in seconds for API calls | `30` |
 | `OTP_MCP_JQ_ENABLED` | `--jq` | Enable jq filtering support | `false` |
 | `OTP_MCP_RATE_LIMITING_ENABLED` | `--rate-limiting` | Enable rate limiting | `false` |
-
-The default endpoint always serves the latest Platform release. To pin the server to one release, point `OTP_MCP_API_ENDPOINT` at that release's address, e.g. `https://api.2612.platform.opentargets.org/graphql` for 26.12. The previous API at `https://api.platform.opentargets.org/api/v4/graphql` serves 26.09 data until 31 January 2027 and is not compatible with this version of the server.
 | `OTP_MCP_RATE_LIMITING_MAX_REQUESTS_PER_SECOND` | _(env only)_ | Maximum requests per second when rate limiting is enabled | `3` |
 | `OTP_MCP_RATE_LIMITING_BURST_CAPACITY` | _(env only)_ | Maximum burst capacity when rate limiting is enabled | `100` |
 | `OTP_MCP_DETAILED_TIMING_ENABLED` | `--detailed-timing` | Enable logging of detailed timing information for requests | `false` |
