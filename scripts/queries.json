@@ -1,9 +1,9 @@
 {
-  "_comment": "AUTO-GENERATED source — edit this file to add/remove queries, then run: uv run python test/fixtures/generated/generate_fixtures.py",
+  "_comment": "Source of truth for recorded queries — edit this file to add/remove queries, then run: uv run python scripts/generate_fixtures.py",
   "queries": [
     {
       "label": "meta",
-      "query": "query { meta { name apiVersion { x y z } dataVersion { year month iteration } } }",
+      "query": "query { meta { name apiVersion { year month revision } dataVersion { year month revision } } }",
       "variables": null
     },
     {
