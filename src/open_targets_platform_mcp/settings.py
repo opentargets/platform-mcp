@@ -18,7 +18,9 @@ class Settings(BaseSettings):
 
     api_endpoint: HttpUrl = HttpUrl("https://api.2612.platform.opentargets.org/graphql")
     api_call_timeout: int = 30
-    server_name: str = f"Model Context Protocol server for Open Targets Platform (server version {__version__})"
+    server_name: str = (
+        f"Model Context Protocol server (version {__version__}) for Open Targets Platform (version 26.12)"
+    )
     transport: TransportType = TransportType.HTTP
     http_host: str = "localhost"
     http_port: int = 8000
