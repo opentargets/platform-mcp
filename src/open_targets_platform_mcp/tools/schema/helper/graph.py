@@ -76,11 +76,20 @@ def _extract_field_dependencies(
     adjacency: dict[str, dict[str, list[str]]],
     type_name: str,
 ) -> None:
-    """Extract type dependencies from object/interface/input fields."""
+    """Extract type dependencies from fields and their arguments.
+
+    Argument types (e.g. ``Page``, ``*Search``, ``*Sort`` inputs) are
+    included so that a subschema shows the inputs needed to call each
+    field, not just what the field returns.
+    """
     for field_name, field_obj in graphql_type.fields.items():  # type: ignore[union-attr]
         base_type = get_named_type(field_obj.type)
         if base_type and _is_custom_type(base_type.name):
             _add_field_reference(adjacency, type_name, base_type.name, field_name)
+        for arg_name, arg_obj in getattr(field_obj, "args", {}).items():
+            arg_type = get_named_type(arg_obj.type)
+            if arg_type and _is_custom_type(arg_type.name):
+                _add_field_reference(adjacency, type_name, arg_type.name, f"{field_name}({arg_name})")
 
 
 def _extract_union_dependencies(

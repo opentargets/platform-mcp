@@ -6,6 +6,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from open_targets_platform_mcp import __version__
 from open_targets_platform_mcp.types import TransportType
 
+# Open Targets Platform release this server targets. Keep in step with the
+# pinned api_endpoint below.
+PLATFORM_VERSION = "26.12"
+
+DEFAULT_SERVER_NAME = (
+    f"Model Context Protocol server (version {__version__}) for Open Targets Platform (version {PLATFORM_VERSION})"
+)
+
 
 class Settings(BaseSettings):
     """Settings for the server.
@@ -16,9 +24,9 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="OTP_MCP_", frozen=False, validate_assignment=True)
 
-    api_endpoint: HttpUrl = HttpUrl("https://api.platform.opentargets.org/api/v4/graphql")
+    api_endpoint: HttpUrl = HttpUrl("https://api.2612.platform.opentargets.org/graphql")
     api_call_timeout: int = 30
-    server_name: str = f"Model Context Protocol server for Open Targets Platform version {__version__}"
+    server_name: str = DEFAULT_SERVER_NAME
     transport: TransportType = TransportType.HTTP
     http_host: str = "localhost"
     http_port: int = 8000
