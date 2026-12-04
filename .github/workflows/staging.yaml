@@ -1,12 +1,13 @@
-name: Build and Push Docker Image
+name: Staging
 
 on:
   push:
-    tags: [ '20*.*' ]
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build and push 🚢
+    name: Build and push staging 🚢
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -14,28 +15,31 @@ jobs:
       attestations: write
       id-token: write
     env:
-      CHANNEL_TAG: latest
-      VERSION_TAG: ${{ github.ref_name }}
+      CHANNEL_TAG: staging
       REPO_FULL_NAME: ${{ github.repository }}
       REPO_SHORT_NAME: ${{ github.event.repository.name }}
       GCP_REGISTRY_PROJECT_ID: open-targets-eu-dev
+      GCP_SERVICE_PROJECT_ID: open-targets-mcp-dev
       GCP_REGION: europe-west1
       GCP_AR_REPO: platform-mcp
+      GCP_SERVICE: open-targets-platform-mcp
 
     steps:
       - id: set-envs
         run: |
           echo "GITHUB_IMAGE_NAME=ghcr.io/${{ env.REPO_FULL_NAME }}" >> $GITHUB_ENV
           echo "GOOGLE_IMAGE_NAME=${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_REGISTRY_PROJECT_ID }}/${{ env.GCP_AR_REPO }}/${{ env.REPO_SHORT_NAME }}" >> $GITHUB_ENV
-    
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
 
-      - run: |
+      - id: version
+        run: |
           git tag
           git describe --tags --always
+          echo "SHORT_SHA=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
 
       - id: auth-google-registry
         name: Authenticate to Google Cloud for Artifact Registry
@@ -71,9 +75,9 @@ jobs:
           push: true
           tags: |
             ${{ env.GITHUB_IMAGE_NAME }}:${{ env.CHANNEL_TAG }}
-            ${{ env.GITHUB_IMAGE_NAME }}:${{ env.VERSION_TAG }}
+            ${{ env.GITHUB_IMAGE_NAME }}:${{ env.SHORT_SHA }}
             ${{ env.GOOGLE_IMAGE_NAME }}:${{ env.CHANNEL_TAG }}
-            ${{ env.GOOGLE_IMAGE_NAME }}:${{ env.VERSION_TAG }}
+            ${{ env.GOOGLE_IMAGE_NAME }}:${{ env.SHORT_SHA }}
 
       - id: generate-attestations
         name: Generate artifact attestation
@@ -82,3 +86,22 @@ jobs:
           subject-name: ${{ env.GOOGLE_IMAGE_NAME }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+      # Deploy the freshly built image to the staging service.
+      # - id: auth-google-deployment
+      #   name: Authenticate to Google Cloud for Deployment
+      #   uses: google-github-actions/auth@v3
+      #   with:
+      #     token_format: access_token
+      #     project_id: ${{ env.GCP_SERVICE_PROJECT_ID }}
+      #     workload_identity_provider: projects/426265110888/locations/global/workloadIdentityPools/github-actions/providers/opentargets
+      #     service_account: platform-mcp-dev@open-targets-mcp-dev.iam.gserviceaccount.com
+      #     access_token_lifetime: 300s
+      #
+      # - id: deploy
+      #   name: Deploy to Cloud Run
+      #   uses: google-github-actions/deploy-cloudrun@v2
+      #   with:
+      #     service: ${{ env.GCP_SERVICE }}
+      #     region: ${{ env.GCP_REGION }}
+      #     image: ${{ env.GOOGLE_IMAGE_NAME }}:${{ env.CHANNEL_TAG }}
