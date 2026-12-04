@@ -256,6 +256,22 @@ To run tests against the live API instead of the cassette:
 uv run python -m pytest --live
 ```
 
+## Development model
+
+One long-lived branch, `main`; everything else is a short-lived branch merged via PR.
+
+- **Staging** — every push to `main` runs `.github/workflows/staging.yaml`, which pushes a `:staging` image.
+- **Release** — a `20YY.MM.patch` tag on `main` runs `.github/workflows/release.yaml`, which pushes `:latest` and `:<tag>` images.
+
+The version is derived from git tags at build time (`uv-dynamic-versioning` / `git describe`), not stored in a file. Tags mirror the targeted Open Targets Platform release (`2026.12.0` ↔ 26.12): a tagged build reports the tag; a build after a release reports `<last>.postN.dev0+<sha>`, e.g. `2026.12.0.post7.dev0+ab12cd3`; with no reachable tag it falls back to `0.0.0`.
+
+To release, verify the change on staging, then tag and push the verified commit:
+
+```bash
+git tag 2026.12.0
+git push origin 2026.12.0
+```
+
 ## Contributing
 
 Contributions are welcome! Please open an issue or submit a pull request on the [GitHub repository](https://github.com/opentargets/open-targets-platform-mcp).
