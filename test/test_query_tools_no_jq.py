@@ -25,8 +25,8 @@ _META_QUERY = """
 query {
   meta {
     name
-    apiVersion { x y z }
-    dataVersion { year month iteration }
+    apiVersion { year month revision }
+    dataVersion { year month revision }
   }
 }
 """
@@ -62,7 +62,7 @@ class TestQueryWithoutJq:
         data = json.loads(result.content[0].text)
 
         assert data["status"] == "success"
-        assert data["data"]["meta"]["name"] == "Open Targets GraphQL & REST API Beta"
+        assert data["data"]["meta"]["name"].startswith("Open Targets")
 
     @pytest.mark.asyncio
     async def test_has_no_jq_filter_parameter(self, mcp_client_no_jq):

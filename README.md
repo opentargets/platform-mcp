@@ -134,8 +134,8 @@ Configure the server using environment variables (all prefixed with `OTP_MCP_`).
 
 | Environment Variable | CLI Option | Description | Default |
 |---------------------|------------|-------------|---------|
-| `OTP_MCP_API_ENDPOINT` | `--api` | Open Targets Platform API endpoint URL | `https://api.platform.opentargets.org/api/v4/graphql` |
-| `OTP_MCP_SERVER_NAME` | `--name` | Server name displayed in MCP | `"Model Context Protocol server for Open Targets Platform"` |
+| `OTP_MCP_API_ENDPOINT` | `--api` | Open Targets Platform API endpoint URL | `https://api.2612.platform.opentargets.org/graphql` |
+| `OTP_MCP_SERVER_NAME` | `--name` | Server name displayed in MCP | `"Model Context Protocol server (version <server version>) for Open Targets Platform (version 26.12)"` |
 | `OTP_MCP_TRANSPORT` | `--transport` | Transport type: `stdio` or `http` | `http` |
 | `OTP_MCP_HTTP_HOST` | `--host` | HTTP server host (only used with `http` transport) | `localhost` |
 | `OTP_MCP_HTTP_PORT` | `--port` | HTTP server port (only used with `http` transport) | `8000` |
@@ -187,7 +187,7 @@ If deeper or more specific schema exploration is needed, the LLM can fall back t
 
 - **Targets/Genes**: Use ENSEMBL IDs (e.g., `ENSG00000139618` for BRCA2)
 - **Diseases**: Use EFO/MONDO IDs (e.g., `MONDO_0007254` for breast cancer)
-- **Drugs**: Use ChEMBL IDs (e.g., `CHEMBL1201583` for aspirin)
+- **Drugs**: Use ChEMBL IDs (e.g., `CHEMBL25` for aspirin)
 - **Variants**: Use "chr_pos_ref_alt" format or rsIDs
 
 ### Step 2: Resolve Identifiers (if needed)
@@ -247,13 +247,29 @@ Tests exercise the server through the [fastmcp](https://gofastmcp.com/) in-proce
 Real API responses are recorded once into a cassette file (`test/fixtures/generated/graphql_cassette.json`) by running the generator script against the live API. During normal test runs the cassette is replayed deterministically, so tests are fast, reproducible, and do not depend on network availability. The cassette is regenerated intentionally when new queries are needed:
 
 ```bash
-uv run python test/fixtures/generated/generate_fixtures.py
+uv run python scripts/generate_fixtures.py
 ```
 
 To run tests against the live API instead of the cassette:
 
 ```bash
 uv run python -m pytest --live
+```
+
+## Development model
+
+One long-lived branch, `main`; everything else is a short-lived branch merged via PR.
+
+- **Staging** — every push to `main` runs `.github/workflows/staging.yaml`, which pushes a `:staging` image.
+- **Release** — a `20YY.MM.patch` tag on `main` runs `.github/workflows/release.yaml`, which pushes `:latest` and `:<tag>` images.
+
+The version is derived from git tags at build time (`uv-dynamic-versioning` / `git describe`), not stored in a file. Tags mirror the targeted Open Targets Platform release (`2026.12.0` ↔ 26.12): a tagged build reports the tag; a build after a release reports `<last>.postN.dev0+<sha>`, e.g. `2026.12.0.post7.dev0+ab12cd3`; with no reachable tag it falls back to `0.0.0`.
+
+To release, verify the change on staging, then tag and push the verified commit:
+
+```bash
+git tag 2026.12.0
+git push origin 2026.12.0
 ```
 
 ## Contributing

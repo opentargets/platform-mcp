@@ -1,4 +1,4 @@
-name: Build and Push Docker Image
+name: Release
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    name: Build and push 🚢
+    name: Build and push release 🚢
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -27,13 +27,14 @@ jobs:
         run: |
           echo "GITHUB_IMAGE_NAME=ghcr.io/${{ env.REPO_FULL_NAME }}" >> $GITHUB_ENV
           echo "GOOGLE_IMAGE_NAME=${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_REGISTRY_PROJECT_ID }}/${{ env.GCP_AR_REPO }}/${{ env.REPO_SHORT_NAME }}" >> $GITHUB_ENV
-    
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
 
-      - run: |
+      - id: version
+        run: |
           git tag
           git describe --tags --always
 
