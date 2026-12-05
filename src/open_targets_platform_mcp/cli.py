@@ -7,9 +7,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from open_targets_platform_mcp import __dist_name__, __version__
 from open_targets_platform_mcp.create_server import create_server
-from open_targets_platform_mcp.settings import DEFAULT_SERVER_NAME, TransportType, settings
+from open_targets_platform_mcp.settings import TransportType, settings
 
-app = typer.Typer(help=DEFAULT_SERVER_NAME)
+app = typer.Typer(help=settings.server_name)
 
 
 def _version_callback(value: bool) -> None:

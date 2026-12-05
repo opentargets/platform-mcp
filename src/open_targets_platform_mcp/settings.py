@@ -10,10 +10,6 @@ from open_targets_platform_mcp.types import TransportType
 # pinned api_endpoint below.
 PLATFORM_VERSION = "26.12"
 
-DEFAULT_SERVER_NAME = (
-    f"Model Context Protocol server (version {__version__}) for Open Targets Platform (version {PLATFORM_VERSION})"
-)
-
 
 class Settings(BaseSettings):
     """Settings for the server.
@@ -26,7 +22,9 @@ class Settings(BaseSettings):
 
     api_endpoint: HttpUrl = HttpUrl("https://api.2612.platform.opentargets.org/graphql")
     api_call_timeout: int = 30
-    server_name: str = DEFAULT_SERVER_NAME
+    server_name: str = (
+        f"Model Context Protocol server (version {__version__}) for Open Targets Platform (version {PLATFORM_VERSION})"
+    )
     transport: TransportType = TransportType.HTTP
     http_host: str = "localhost"
     http_port: int = 8000
