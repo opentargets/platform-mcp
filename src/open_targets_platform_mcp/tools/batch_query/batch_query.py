@@ -73,7 +73,10 @@ async def batch_query_with_jq(
     ],
     jq_filter: Annotated[
         str | None,
-        "Optional jq filter applied identically and individually to all query results."
+        "Optional jq filter applied identically and individually to all query results. "
+        "It runs on each response's `data` object after the GraphQL query is executed, so its root keys "
+        "are the top-level fields of your query: for `query { target(ensemblId: $id) { approvedSymbol } }` "
+        "use `.target.approvedSymbol`, not `.data.target.approvedSymbol`. "
         "Always use null coalescing (`//`) to handle null or missing values gracefully, "
         'for example: `// empty`, `// []`, `// {}`, `// ""`, or any other sensible default.',
     ] = None,
