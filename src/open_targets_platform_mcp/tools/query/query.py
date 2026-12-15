@@ -27,6 +27,9 @@ async def query_with_jq(
     jq_filter: Annotated[
         str | None,
         "Optional jq filter to pre-filter the JSON response server-side. "
+        "It runs on the response's `data` object after the GraphQL query is executed, so its root keys "
+        "are the top-level fields of your query: for `query { target(ensemblId: $id) { approvedSymbol } }` "
+        "use `.target.approvedSymbol`, not `.data.target.approvedSymbol`. "
         "Always use null coalescing (`//`) to handle null or missing values gracefully, "
         'for example: `// empty`, `// []`, `// {}`, `// ""`, or any other sensible default.',
     ] = None,

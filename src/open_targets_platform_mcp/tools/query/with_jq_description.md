@@ -47,6 +47,10 @@ Step 3: CONSTRUCT QUERY WITH JQ FILTER
     The jq filter is applied server-side before the response is returned to you,
     extracting only the relevant data and discarding unnecessary fields.
 
+    The jq expression runs on the response's `data` object, so its root keys are
+    the top-level fields of your query: `query { target(...) { ... } }` is filtered
+    with `.target...`, NOT `.data.target...`.
+
 Step 4: EXECUTE
     Call this tool with query_string, variables, and jq_filter.
 
