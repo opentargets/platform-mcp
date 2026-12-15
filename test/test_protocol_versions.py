@@ -117,7 +117,9 @@ class TestModernProtocol:
             assert MODERN in result["supportedVersions"]
             assert "tools" in result["capabilities"]
             server_info = result["_meta"]["io.modelcontextprotocol/serverInfo"]
-            assert server_info["name"].startswith("Model Context Protocol server for Open Targets Platform")
+            # Format-agnostic: server_name embeds versions (auto-versioning).
+            assert server_info["name"].startswith("Model Context Protocol server")
+            assert "Open Targets Platform" in server_info["name"]
 
     async def test_subscriptions_listen_is_disabled(self, http_app):
         """Static tools, so no listen streams held open per connection."""
@@ -201,7 +203,9 @@ class TestLegacyProtocol:
             assert response.status_code == 200
             result = _parse(response)["result"]
             assert result["protocolVersion"] == LEGACY
-            assert result["serverInfo"]["name"].startswith("Model Context Protocol server for Open Targets Platform")
+            # Format-agnostic: server_name embeds versions (auto-versioning).
+            assert result["serverInfo"]["name"].startswith("Model Context Protocol server")
+            assert "Open Targets Platform" in result["serverInfo"]["name"]
 
             response = await _post(http_client, {"jsonrpc": "2.0", "method": "notifications/initialized"}, LEGACY)
             assert response.status_code == 202
