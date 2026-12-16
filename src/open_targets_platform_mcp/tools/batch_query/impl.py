@@ -10,7 +10,7 @@ from open_targets_platform_mcp.model.query_result import (
     BatchQueryStatusCounts,
     QueryResultStatus,
 )
-from open_targets_platform_mcp.tools.executors import GraphQLExecutor
+from open_targets_platform_mcp.services.graphql import GraphQLExecutor
 
 
 async def _handle_single_query(

@@ -10,14 +10,15 @@ import pytest
 from conftest import CassetteSession
 from fastmcp import Client
 from gql.client import AsyncClientSession
+from graphql import GraphQLSchema, build_schema
 from uncalled_for.frames import frame_scope
 
-import open_targets_platform_mcp.client.graphql as gql_module
-from open_targets_platform_mcp.client.graphql import SessionGraphQLExecutor, connect_graphql_session
+import open_targets_platform_mcp.services.graphql.client as gql_module
 from open_targets_platform_mcp.create_server import create_server
 from open_targets_platform_mcp.di import Container, Inject
 from open_targets_platform_mcp.model.query_result import QueryResult
-from open_targets_platform_mcp.tools.executors import GraphQLExecutor
+from open_targets_platform_mcp.services.graphql import GraphQLExecutor, SessionGraphQLExecutor
+from open_targets_platform_mcp.services.graphql.client import connect_graphql_session
 
 _TARGET_QUERY = """
 query TargetQuery($ensemblId: String!) {
@@ -38,6 +39,8 @@ query {
   }
 }
 """
+
+_TINY_SCHEMA_SDL = "type Tiny { name: String }"
 
 
 async def _no_session() -> AsyncClientSession:
@@ -196,6 +199,37 @@ async def test_failed_materialization_is_not_cached_and_retries() -> None:
     second = await fresh.resolve(_StubSource)
 
     assert failed_once
+    assert first is second
+
+
+async def test_failing_schema_factory_binding_retries_then_caches() -> None:
+    """A failing async factory under the GraphQLSchema key retries.
+
+    The production schema binding is an async factory function; a transient
+    failure caches nothing, and the next resolve runs the factory again and
+    shares the schema it returns.
+    """
+    fresh = Container()
+    failed_once = False
+
+    async def flaky_schema() -> GraphQLSchema:
+        nonlocal failed_once
+        if not failed_once:
+            failed_once = True
+            msg = "transient fetch failure"
+            raise ConnectionError(msg)
+        return build_schema(_TINY_SCHEMA_SDL)
+
+    fresh.bind_default(GraphQLSchema, flaky_schema)
+
+    with pytest.raises(ConnectionError):
+        await fresh.resolve(GraphQLSchema)
+
+    first = await fresh.resolve(GraphQLSchema)
+    second = await fresh.resolve(GraphQLSchema)
+
+    assert failed_once
+    assert isinstance(first, GraphQLSchema)
     assert first is second
 
 

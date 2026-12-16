@@ -5,7 +5,10 @@ from __future__ import annotations
 import json
 
 import pytest
+from fastmcp import Client
 from fastmcp.exceptions import ToolError
+
+from open_targets_platform_mcp.di import Container
 
 # ---------------------------------------------------------------------------
 # get_open_targets_graphql_schema
@@ -172,7 +175,7 @@ class TestGetTypeDependencies:
 
 
 class TestCategoriesIntegrity:
-    def test_all_category_types_exist_in_schema(self, graphql_schema, mock_schema_caches):
+    def test_all_category_types_exist_in_schema(self, graphql_schema):
         import json
         from pathlib import Path
 
@@ -191,14 +194,22 @@ class TestCategoriesIntegrity:
         assert missing == [], "Types listed in categories.json are absent from the schema:\n" + "\n".join(missing)
 
     @pytest.mark.asyncio
-    async def test_every_schema_type_is_defined_in_some_category(self, graphql_schema, mock_schema_caches):
+    async def test_every_schema_type_is_defined_in_some_category(
+        self,
+        graphql_schema,
+        mock_schema_resource,
+        di_container: Container,
+    ):
         # A type that is only referenced (never defined) in every category
         # subschema can't be queried without falling back to
         # get_type_dependencies, e.g. when a schema release adds new types
         # that categories.json doesn't seed.
-        from open_targets_platform_mcp.tools.schema.caches import category_subschemas_cache
+        from open_targets_platform_mcp.create_server import create_server
+        from open_targets_platform_mcp.services.graphql import SchemaCatalog
 
-        subschemas = await category_subschemas_cache.get()
+        async with Client(create_server(container=di_container)):
+            catalog = await di_container.resolve(SchemaCatalog)
+        subschemas = await catalog.subschemas()
         defined = set().union(*(s.types for s in subschemas.subschemas.values()))
         schema_types = {
             name

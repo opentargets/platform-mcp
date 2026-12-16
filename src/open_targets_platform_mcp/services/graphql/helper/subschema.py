@@ -9,8 +9,8 @@ from typing import Literal
 
 from graphql import GraphQLSchema
 
-from open_targets_platform_mcp.tools.schema.helper.graph import TypeGraph, get_reachable_types_with_depth
-from open_targets_platform_mcp.tools.schema.helper.utils import types_to_sdl
+from open_targets_platform_mcp.services.graphql.helper.graph import TypeGraph, get_reachable_types_with_depth
+from open_targets_platform_mcp.services.graphql.helper.utils import types_to_sdl
 
 
 @dataclass

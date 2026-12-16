@@ -1,16 +1,16 @@
-"""Helper package for Schema Tools."""
+"""Graph, subschema, and SDL helpers for the GraphQL schema service."""
 
-from open_targets_platform_mcp.tools.schema.helper.graph import (
+from open_targets_platform_mcp.services.graphql.helper.graph import (
     TypeGraph,
     build_type_graph,
     get_reachable_types,
     get_reachable_types_with_depth,
 )
-from open_targets_platform_mcp.tools.schema.helper.subschema import (
+from open_targets_platform_mcp.services.graphql.helper.subschema import (
     CategorySubschema,
     CategorySubschemas,
 )
-from open_targets_platform_mcp.tools.schema.helper.utils import (
+from open_targets_platform_mcp.services.graphql.helper.utils import (
     load_categories,
     types_to_sdl,
 )

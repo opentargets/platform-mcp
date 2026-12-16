@@ -11,8 +11,8 @@ from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.helper import build_description
 from open_targets_platform_mcp.model.query_result import QueryResultStatus
 from open_targets_platform_mcp.model.search_entities_result import SearchEntitiesFoundEntity
+from open_targets_platform_mcp.services.graphql import GraphQLExecutor
 from open_targets_platform_mcp.tools.batch_query.impl import run_batch_query
-from open_targets_platform_mcp.tools.executors import GraphQLExecutor
 
 VARIABLE_FIELD = "queryString"
 SEARCH_ENTITY_QUERY = """

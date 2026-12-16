@@ -1,3 +1,9 @@
+"""Internal GraphQL transport plumbing.
+
+Covers client construction, sessions, query execution, schema fetching,
+and result filtering; none of it is part of the package's public surface.
+"""
+
 from typing import Any, cast
 
 import jq
@@ -7,7 +13,6 @@ from gql.transport.aiohttp import AIOHTTPTransport
 from graphql import GraphQLSchema
 
 from open_targets_platform_mcp import __dist_name__, __version__
-from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.exception import JqCompilationError
 from open_targets_platform_mcp.model.query_result import QueryResult
 from open_targets_platform_mcp.settings import settings
@@ -89,23 +94,6 @@ async def connect_graphql_session() -> AsyncClientSession:
     client = _create_graphql_client()
     connected = await client.connect_async()  # pyright: ignore[reportUnknownMemberType]
     return cast("AsyncClientSession", connected)
-
-
-class SessionGraphQLExecutor:
-    """GraphQL executor that runs each query over an injected session."""
-
-    def __init__(self, session: AsyncClientSession = Inject()) -> None:
-        """Hold the GraphQL session that runs the queries."""
-        self._session = session
-
-    async def execute(
-        self,
-        query_string: str,
-        variables: dict[str, object] | None = None,
-        jq_filter: str | None = None,
-    ) -> QueryResult:
-        """Run one GraphQL query on the injected session."""
-        return await execute_graphql_query(query_string, variables, jq_filter=jq_filter, session=self._session)
 
 
 async def fetch_graphql_schema() -> GraphQLSchema:

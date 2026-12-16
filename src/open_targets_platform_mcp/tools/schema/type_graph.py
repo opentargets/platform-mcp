@@ -5,8 +5,9 @@ from typing import Annotated
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from open_targets_platform_mcp.tools.schema.caches import schema_cache, type_graph_cache
-from open_targets_platform_mcp.tools.schema.helper import (
+from open_targets_platform_mcp.di import Inject
+from open_targets_platform_mcp.services.graphql import SchemaCatalog
+from open_targets_platform_mcp.services.graphql.helper import (
     get_reachable_types,
     types_to_sdl,
 )
@@ -31,12 +32,14 @@ async def get_type_dependencies(
             examples=[["Target", "Drug"]],
         ),
     ],
+    *,
+    catalog: SchemaCatalog = Inject(),
 ) -> Annotated[
     dict[str, str],
     "Dictionary with one key per input type: SDL for types ONLY reachable from that type and 'shared' key: "
     "SDL for types reachable from multiple input types.",
 ]:
-    graph = await type_graph_cache.get()
+    graph = await catalog.type_graph()
     available_types = sorted(graph.types.keys())
 
     # Validate all type names first
@@ -69,13 +72,13 @@ async def get_type_dependencies(
     for type_name in type_names:
         specific_types = reachable_by_type[type_name] - shared_types
         if specific_types:
-            result[type_name] = types_to_sdl(specific_types, await schema_cache.get())
+            result[type_name] = types_to_sdl(specific_types, await catalog.schema())
         else:
             result[type_name] = ""
 
     # Add shared dependencies
     if shared_types:
-        result["shared"] = types_to_sdl(shared_types, await schema_cache.get())
+        result["shared"] = types_to_sdl(shared_types, await catalog.schema())
     else:
         result["shared"] = ""
 

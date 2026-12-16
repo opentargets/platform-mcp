@@ -63,7 +63,7 @@ def _parse(response: httpx2.Response) -> dict[str, Any]:
 
 
 @pytest.fixture
-async def http_app(mock_gql_session, mock_schema_caches, di_container: Container):
+async def http_app(mock_gql_session, mock_schema_resource, di_container: Container):
     """Build the stateless HTTP app, as served in production."""
     server = create_server(container=di_container)
     return server.http_app(stateless_http=True)

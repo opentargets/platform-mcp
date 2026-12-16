@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from gql.client import AsyncClientSession
-from graphql import build_schema
+from graphql import GraphQLSchema, build_schema
 
 from open_targets_platform_mcp.di import Container
 
@@ -144,50 +144,31 @@ def mock_gql_session(live, cassette, di_container: Container):
 
 
 @pytest.fixture
-def mock_schema_caches(live, graphql_schema):
-    """Pre-populate schema, type_graph, and category_subschemas caches.
+def mock_schema_resource(
+    live,
+    graphql_schema: GraphQLSchema,
+    di_container: Container,
+) -> GraphQLSchema | None:
+    """Override the container's schema binding with the captured schema.
 
-    When --live is passed the caches are left empty so they fetch from the
-    real API on first access (the normal production path).
+    The catalog computes its graph and subschemas through the real factories
+    on first access; the override only supplies the schema resource itself.
+    When --live is passed the override is skipped so the production factory
+    fetches from the real API on first use.
     """
     if live:
-        yield
-        return
+        return None
 
-    from open_targets_platform_mcp.settings import settings
-    from open_targets_platform_mcp.tools.schema import caches
-    from open_targets_platform_mcp.tools.schema.helper import build_type_graph, load_categories
-    from open_targets_platform_mcp.tools.schema.helper.subschema import (
-        CategorySubschema,
-        CategorySubschemas,
-        build_category_subschema,
-    )
-
-    graph = build_type_graph(graphql_schema)
-    categories = load_categories()
-    depth = settings.subschema_depth
-
-    subschemas: dict[str, CategorySubschema] = {}
-    for name, data in categories.items():
-        subschemas[name] = build_category_subschema(name, data, graph, graphql_schema, depth)
-
-    caches.schema_cache.set(graphql_schema)
-    caches.type_graph_cache.set(graph)
-    caches.category_subschemas_cache.set(CategorySubschemas(subschemas=subschemas, depth=depth))
-
-    yield
-
-    caches.schema_cache.clear()
-    caches.type_graph_cache.clear()
-    caches.category_subschemas_cache.clear()
+    di_container.override(GraphQLSchema, graphql_schema)
+    return graphql_schema
 
 
 @pytest.fixture
-async def mcp_client_no_jq(mock_gql_session, mock_schema_caches, di_container: Container):
+async def mcp_client_no_jq(mock_gql_session, mock_schema_resource, di_container: Container):
     """Open an in-process fastmcp Client with all mocks active.
 
-    Depends on both mock_gql_session and mock_schema_caches so that all tool
-    categories work correctly.  In live mode both mocks are no-ops.
+    Depends on both mock_gql_session and mock_schema_resource so that all
+    tool categories work correctly. In live mode both mocks are no-ops.
     """
     from fastmcp import Client
 
@@ -199,7 +180,7 @@ async def mcp_client_no_jq(mock_gql_session, mock_schema_caches, di_container: C
 
 
 @pytest.fixture
-async def mcp_client_jq(mock_gql_session, mock_schema_caches, di_container: Container):
+async def mcp_client_jq(mock_gql_session, mock_schema_resource, di_container: Container):
     """Like mcp_client but with jq_enabled=True.
 
     Used to test jq-specific tool behaviour through the MCP protocol.

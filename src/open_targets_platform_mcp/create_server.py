@@ -12,20 +12,25 @@ from fastmcp.server.middleware.timing import DetailedTimingMiddleware
 from fastmcp.server.providers import FileSystemProvider
 from fastmcp.server.transforms import ToolTransform
 from gql.client import AsyncClientSession
+from graphql import GraphQLSchema
 from mcp.types import Icon
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
 
 from open_targets_platform_mcp import __version__
-from open_targets_platform_mcp.client.graphql import (
-    SessionGraphQLExecutor,
-    connect_graphql_session,
-)
 from open_targets_platform_mcp.di import Container
 from open_targets_platform_mcp.middleware.handshake_exempt_rate_limiting import HandshakeExemptRateLimitingMiddleware
+from open_targets_platform_mcp.services.graphql import (
+    GraphQLExecutor,
+    SchemaCatalog,
+    SessionGraphQLExecutor,
+)
+
+# Service internals stay private to the services package; the composition
+# root imports them because it owns the wiring.
+from open_targets_platform_mcp.services.graphql.client import connect_graphql_session, fetch_graphql_schema
 from open_targets_platform_mcp.settings import settings
 from open_targets_platform_mcp.tools.batch_query.tool import NO_JQ_TRANSFORM as BATCH_NO_JQ_TRANSFORM
-from open_targets_platform_mcp.tools.executors import GraphQLExecutor
 from open_targets_platform_mcp.tools.query.tool import NO_JQ_TRANSFORM as QUERY_NO_JQ_TRANSFORM
 
 # Component modules discovered through FileSystemProvider roots; the shared
@@ -47,6 +52,8 @@ def _build_server_lifespan(container: Container | None) -> Lifespan:
         server_container = container if container is not None else Container()
         server_container.bind_default(AsyncClientSession, connect_graphql_session)
         server_container.bind_default(GraphQLExecutor, SessionGraphQLExecutor)
+        server_container.bind_default(GraphQLSchema, fetch_graphql_schema)
+        server_container.bind_default(SchemaCatalog, SchemaCatalog)
         yield {"container": server_container}
 
     return _server_lifespan

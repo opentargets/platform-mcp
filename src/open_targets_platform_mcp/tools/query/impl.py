@@ -1,7 +1,7 @@
 """Shared GraphQL query execution for the Open Targets Platform query tool."""
 
 from open_targets_platform_mcp.model.query_result import QueryResult
-from open_targets_platform_mcp.tools.executors import GraphQLExecutor
+from open_targets_platform_mcp.services.graphql import GraphQLExecutor
 
 
 async def run_query(

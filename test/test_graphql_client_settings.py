@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from open_targets_platform_mcp.client.graphql import _create_graphql_client
+from open_targets_platform_mcp.services.graphql.client import _create_graphql_client
 from open_targets_platform_mcp.settings import settings
 
 

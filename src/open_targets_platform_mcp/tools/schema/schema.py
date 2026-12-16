@@ -6,8 +6,9 @@ from typing import Annotated
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from open_targets_platform_mcp.tools.schema.caches import category_subschemas_cache, schema_cache
-from open_targets_platform_mcp.tools.schema.helper import load_categories, types_to_sdl
+from open_targets_platform_mcp.di import Inject
+from open_targets_platform_mcp.services.graphql import SchemaCatalog
+from open_targets_platform_mcp.services.graphql.helper import load_categories, types_to_sdl
 
 
 async def get_open_targets_graphql_schema(
@@ -20,13 +21,15 @@ async def get_open_targets_graphql_schema(
             examples=[["drug-mechanisms"], ["target-safety", "drug-safety"]],
         ),
     ],
+    *,
+    catalog: SchemaCatalog = Inject(),
 ) -> Annotated[
     str,
     "The schema text in SDL (Schema Definition Language) format.",
 ]:
     """Retrieve the Open Targets Platform GraphQL schema by category."""
     # Get subschemas for requested categories
-    subschemas = await category_subschemas_cache.get()
+    subschemas = await catalog.subschemas()
     available_categories = sorted(subschemas.subschemas.keys())
 
     # Validate category names
@@ -44,7 +47,7 @@ async def get_open_targets_graphql_schema(
         all_types.update(subschemas.subschemas[category_name].types)
 
     # Generate combined SDL
-    schema_obj = await schema_cache.get()
+    schema_obj = await catalog.schema()
     sdl = types_to_sdl(all_types, schema_obj, strip_descriptions=True)
 
     # Append common mistakes guide

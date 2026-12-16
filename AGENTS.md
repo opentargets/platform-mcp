@@ -29,3 +29,9 @@ Guidance for AI coding agents working in this repository.
 ## Rule 4 — Verify typing with the type checker
 
 - Run the type checker through the project environment (`uv run --with pyright pyright`; settings live in `[tool.pyright]`) after typing-relevant changes and before committing; fix new type errors or justify them explicitly.
+
+## Layering — tools and services
+
+- Tools depend only on the public surface of the `services` package (`open_targets_platform_mcp.services.graphql` re-exports the injectable contracts and their concrete classes).
+- Services never import `tools`; graph and subschema helpers shared by the schema service live under `services/graphql/helper/`.
+- Only the composition root (`create_server.py`) and unit tests may deep-import service internals such as the transport plumbing in `services/graphql/client.py`.

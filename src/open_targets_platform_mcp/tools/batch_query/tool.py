@@ -9,8 +9,8 @@ from fastmcp.tools.tool_transform import ArgTransformConfig, ToolTransformConfig
 from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.helper import build_description, clone_function_with_removed_parameter
 from open_targets_platform_mcp.model.query_result import BatchQueryResult
+from open_targets_platform_mcp.services.graphql import GraphQLExecutor
 from open_targets_platform_mcp.tools.batch_query.impl import run_batch_query
-from open_targets_platform_mcp.tools.executors import GraphQLExecutor
 
 _DESCRIPTIONS = resources.files("open_targets_platform_mcp.tools.batch_query")
 
