@@ -28,7 +28,7 @@ from open_targets_platform_mcp.tools import (
 from open_targets_platform_mcp.tools.schema.schema import build_schema_docstring
 
 
-async def create_server() -> FastMCP:
+def create_server() -> FastMCP:
     """Set up the MCP server and register all tools.
 
     This function registers tools based on current configuration.

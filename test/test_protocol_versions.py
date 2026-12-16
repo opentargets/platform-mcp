@@ -58,7 +58,7 @@ async def http_app(mock_gql_session, mock_schema_caches):
     """Build the stateless HTTP app, as served in production."""
     from open_targets_platform_mcp.create_server import create_server
 
-    server = await create_server()
+    server = create_server()
     return server.http_app(stateless_http=True)
 
 

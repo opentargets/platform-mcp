@@ -197,7 +197,7 @@ async def mcp_client_no_jq(mock_gql_session, mock_schema_caches):
 
     from open_targets_platform_mcp.create_server import create_server
 
-    server = await create_server()
+    server = create_server()
     async with Client(server) as client:
         yield client
 
@@ -215,7 +215,7 @@ async def mcp_client_jq(mock_gql_session, mock_schema_caches):
 
     settings.jq_enabled = True
     try:
-        server = await create_server()
+        server = create_server()
         async with Client(server) as client:
             yield client
     finally:

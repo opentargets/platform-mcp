@@ -20,7 +20,7 @@ def _version_callback(value: bool) -> None:
 def _list_tools_callback(value: bool) -> None:
     """List all available MCP tools."""
     if value:
-        mcp = asyncio.run(create_server())
+        mcp = create_server()
         tools = asyncio.run(mcp.list_tools(run_middleware=False))
         for tool in tools:
             name = tool.name
@@ -143,7 +143,7 @@ def root(
     """Entry point of CLI."""
     settings.update(**locals())
 
-    mcp = asyncio.run(create_server())
+    mcp = create_server()
 
     try:
         if settings.transport == TransportType.HTTP:
