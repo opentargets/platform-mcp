@@ -21,3 +21,7 @@ Guidance for AI coding agents working in this repository.
   ```python
   # Workaround: <upstream bug>. Drop this when <condition>.
   ```
+
+## Rule 3 — Type with the highest precision
+
+- The whole project must be typed with the highest precision possible; `Any` is prohibited.
