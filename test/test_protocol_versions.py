@@ -17,8 +17,14 @@ from typing import TYPE_CHECKING, Any
 
 import httpx2
 import pytest
+from fastmcp import Client
+
+from open_targets_platform_mcp.create_server import create_server
+from open_targets_platform_mcp.settings import settings
 
 if TYPE_CHECKING:
+    from starlette.applications import Starlette
+
     from open_targets_platform_mcp.di import Container
 
 MODERN = "2026-07-28"
@@ -59,8 +65,6 @@ def _parse(response: httpx2.Response) -> dict[str, Any]:
 @pytest.fixture
 async def http_app(mock_gql_session, mock_schema_caches, di_container: Container):
     """Build the stateless HTTP app, as served in production."""
-    from open_targets_platform_mcp.create_server import create_server
-
     server = create_server(container=di_container)
     return server.http_app(stateless_http=True)
 
@@ -291,3 +295,44 @@ class TestRateLimitingExemptions:
             assert "result" in _parse(await _post(http_client, call, MODERN, modern_headers=True))
             limited = _parse(await _post(http_client, call, MODERN, modern_headers=True))
             assert "Rate limit exceeded" in json.dumps(limited)
+
+
+class TestHomepage:
+    async def test_homepage_lists_every_discovered_tool(self, http_app: Starlette) -> None:
+        """The homepage renders one row per discovered tool."""
+        async with _serve(http_app) as http_client:
+            response = await http_client.get("/")
+            assert response.is_success
+            assert response.text.count('class="tool-name"') == len(EXPECTED_TOOLS)
+            for name in EXPECTED_TOOLS:
+                assert f'<td class="tool-name">{name}</td>' in response.text
+
+
+async def test_jq_modes_build_distinct_wires_in_one_process(di_container: Container) -> None:
+    """Building jq-off and jq-on servers in one process yields distinct wires.
+
+    The transform is chosen from settings at construction time, so each
+    server freezes its own wire regardless of the later settings value.
+    """
+    previous = settings.jq_enabled
+    try:
+        settings.jq_enabled = False
+        nojq_server = create_server(container=di_container)
+        settings.jq_enabled = True
+        jq_server = create_server(container=di_container)
+
+        async with Client(nojq_server) as nojq_client:
+            nojq_tools = {t.name: t for t in await nojq_client.list_tools()}
+        async with Client(jq_server) as jq_client:
+            jq_tools = {t.name: t for t in await jq_client.list_tools()}
+    finally:
+        settings.jq_enabled = previous
+
+    assert set(nojq_tools) == EXPECTED_TOOLS
+    assert set(jq_tools) == EXPECTED_TOOLS
+    for name in ("query_open_targets_graphql", "batch_query_open_targets_graphql"):
+        nojq_props = nojq_tools[name].input_schema.get("properties", {})
+        jq_props = jq_tools[name].input_schema.get("properties", {})
+        assert "jq_filter" not in nojq_props
+        assert "jq_filter" in jq_props
+        assert nojq_tools[name].description != jq_tools[name].description

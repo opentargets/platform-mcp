@@ -1,14 +1,17 @@
 """Tool for executing entity search queries."""
 
+from importlib import resources
 from typing import Annotated
 
 from fastmcp.exceptions import ToolError
+from fastmcp.tools import tool
 from pydantic import Field
 
 from open_targets_platform_mcp.di import Inject
+from open_targets_platform_mcp.helper import build_description
 from open_targets_platform_mcp.model.query_result import QueryResultStatus
 from open_targets_platform_mcp.model.search_entities_result import SearchEntitiesFoundEntity
-from open_targets_platform_mcp.tools.batch_query.batch_query import batch_query_with_jq
+from open_targets_platform_mcp.tools.batch_query.impl import run_batch_query
 from open_targets_platform_mcp.tools.executors import GraphQLExecutor
 
 VARIABLE_FIELD = "queryString"
@@ -40,7 +43,7 @@ async def search_entities(
     dict[str, list[SearchEntitiesFoundEntity]],
     "Top 3 hits for each query string, with entity ID and type.",
 ]:
-    batch_query_result = await batch_query_with_jq(
+    batch_query_result = await run_batch_query(
         SEARCH_ENTITY_QUERY,
         [{VARIABLE_FIELD: query_string} for query_string in query_strings],
         VARIABLE_FIELD,
@@ -63,3 +66,15 @@ async def search_entities(
         raise ToolError(msg) from e
 
     return result
+
+
+search_entities = tool(
+    name="search_entities",
+    description=build_description(
+        search_entities,
+        resources.files("open_targets_platform_mcp.tools.search_entities")
+        .joinpath("description.md")
+        .read_text(encoding="utf-8"),
+    ),
+    annotations={"readOnlyHint": True},
+)(search_entities)

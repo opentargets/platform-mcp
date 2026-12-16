@@ -25,3 +25,7 @@ Guidance for AI coding agents working in this repository.
 ## Rule 3 — Type with the highest precision
 
 - The whole project must be typed with the highest precision possible; `Any` is prohibited.
+
+## Rule 4 — Verify typing with the type checker
+
+- Run the type checker through the project environment (`uv run --with pyright pyright`; settings live in `[tool.pyright]`) after typing-relevant changes and before committing; fix new type errors or justify them explicitly.
