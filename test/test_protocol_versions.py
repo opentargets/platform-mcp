@@ -117,7 +117,7 @@ class TestModernProtocol:
             assert MODERN in result["supportedVersions"]
             assert "tools" in result["capabilities"]
             server_info = result["_meta"]["io.modelcontextprotocol/serverInfo"]
-            # Format-agnostic: server_name embeds versions (auto-versioning).
+            # Format-agnostic: server_name embeds versions.
             assert server_info["name"].startswith("Model Context Protocol server")
             assert "Open Targets Platform" in server_info["name"]
 
@@ -203,7 +203,7 @@ class TestLegacyProtocol:
             assert response.status_code == 200
             result = _parse(response)["result"]
             assert result["protocolVersion"] == LEGACY
-            # Format-agnostic: server_name embeds versions (auto-versioning).
+            # Format-agnostic: server_name embeds versions.
             assert result["serverInfo"]["name"].startswith("Model Context Protocol server")
             assert "Open Targets Platform" in result["serverInfo"]["name"]
 

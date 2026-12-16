@@ -147,8 +147,6 @@ def root(
 
     try:
         if settings.transport == TransportType.HTTP:
-            # In stateless mode the SDK itself answers GET/HEAD/OPTIONS on /mcp
-            # with 405, so no custom method-override middleware is needed.
             mcp.run(
                 transport=settings.transport.value,
                 host=settings.http_host,
