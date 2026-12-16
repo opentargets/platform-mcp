@@ -2,8 +2,6 @@ import asyncio
 from typing import Annotated
 
 import typer
-from starlette.middleware import Middleware
-from starlette.types import ASGIApp, Receive, Scope, Send
 
 from open_targets_platform_mcp import __dist_name__, __version__
 from open_targets_platform_mcp.create_server import create_server
@@ -149,42 +147,13 @@ def root(
 
     try:
         if settings.transport == TransportType.HTTP:
-
-            class MCPMethodOverrideMiddleware:
-                def __init__(self, app: ASGIApp) -> None:
-                    self.app = app
-
-                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-                    if (
-                        scope["type"] == "http"
-                        and scope.get("path") in {"/mcp", "/mcp/"}
-                        and scope.get("method") in {"GET", "HEAD", "OPTIONS"}
-                    ):
-                        await send(
-                            {
-                                "type": "http.response.start",
-                                "status": 405,
-                                "headers": [
-                                    (b"content-type", b"application/json"),
-                                    (b"allow", b"POST"),
-                                ],
-                            },
-                        )
-                        await send(
-                            {
-                                "type": "http.response.body",
-                                "body": b'{"error": "Method Not Allowed"}',
-                            },
-                        )
-                        return
-                    await self.app(scope, receive, send)
-
+            # In stateless mode the SDK itself answers GET/HEAD/OPTIONS on /mcp
+            # with 405, so no custom method-override middleware is needed.
             mcp.run(
                 transport=settings.transport.value,
                 host=settings.http_host,
                 port=settings.http_port,
                 stateless_http=settings.stateless_http,
-                middleware=[Middleware(MCPMethodOverrideMiddleware)],
             )
         else:
             mcp.run(
