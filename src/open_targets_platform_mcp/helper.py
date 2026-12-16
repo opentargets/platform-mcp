@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Annotated, Any, Union, cast, get_args, get_origin, get_type_hints
 
 from pydantic.fields import FieldInfo
+from uncalled_for import get_dependency_parameters
 
 
 def clone_function_with_removed_parameter(func: Callable[..., Any], param_name: str) -> Callable[..., Any]:
@@ -112,9 +113,11 @@ def build_description(func: Callable[..., Any], main_text: str | None) -> str:
     The description is built from the function's signature and type
     annotations, which must use Annotated metadata for all parameters and the
     return type. Field(...) is preferred, with a string metadata fallback.
+    Parameters whose values FastMCP injects as dependencies are omitted.
     """
     sig = inspect.signature(func)
     hints = get_type_hints(func, include_extras=True)
+    injected = set(get_dependency_parameters(func))
 
     main_text = main_text or sig.__doc__
     lines = [main_text.strip()] if main_text else []
@@ -124,6 +127,8 @@ def build_description(func: Callable[..., Any], main_text: str | None) -> str:
     lines.append("Args:")
     for name in sig.parameters:
         if name in {"self", "cls"}:
+            continue
+        if name in injected:
             continue
 
         line = _build_line(name, hints[name])

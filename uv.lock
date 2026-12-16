@@ -965,6 +965,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "starlette" },
     { name = "typer" },
+    { name = "uncalled-for" },
 ]
 
 [package.dev-dependencies]
@@ -985,6 +986,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = "==2.12.0" },
     { name = "starlette", specifier = "==1.0.1" },
     { name = "typer", specifier = "==0.20.0" },
+    { name = "uncalled-for", specifier = "==0.6.3" },
 ]
 
 [package.metadata.requires-dev]

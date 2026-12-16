@@ -13,10 +13,13 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx2
 import pytest
+
+if TYPE_CHECKING:
+    from open_targets_platform_mcp.di import Container
 
 MODERN = "2026-07-28"
 LEGACY = "2025-06-18"
@@ -54,11 +57,11 @@ def _parse(response: httpx2.Response) -> dict[str, Any]:
 
 
 @pytest.fixture
-async def http_app(mock_gql_session, mock_schema_caches):
+async def http_app(mock_gql_session, mock_schema_caches, di_container: Container):
     """Build the stateless HTTP app, as served in production."""
     from open_targets_platform_mcp.create_server import create_server
 
-    server = create_server()
+    server = create_server(container=di_container)
     return server.http_app(stateless_http=True)
 
 

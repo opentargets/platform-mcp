@@ -7,17 +7,10 @@ from gql.transport.aiohttp import AIOHTTPTransport
 from graphql import GraphQLSchema
 
 from open_targets_platform_mcp import __dist_name__, __version__
+from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.exception import JqCompilationError
 from open_targets_platform_mcp.model.query_result import QueryResult
 from open_targets_platform_mcp.settings import settings
-
-
-class _RuntimeState:
-    client: Client | None = None
-    session: AsyncClientSession | None = None
-
-
-_runtime_state: _RuntimeState = _RuntimeState()
 
 
 def _create_graphql_client(*, fetch_schema_from_transport: bool = False) -> Client:
@@ -33,16 +26,6 @@ def _create_graphql_client(*, fetch_schema_from_transport: bool = False) -> Clie
         timeout=settings.api_call_timeout,
     )
     return Client(transport=transport, fetch_schema_from_transport=fetch_schema_from_transport)
-
-
-async def _get_global_graphql_session() -> AsyncClientSession:
-    if _runtime_state.session is None:
-        client = _create_graphql_client()
-        connected_session = await client.connect_async()  # pyright: ignore[reportUnknownMemberType]
-        _runtime_state.client = client
-        _runtime_state.session = cast("AsyncClientSession", connected_session)
-
-    return _runtime_state.session
 
 
 def _compile_jq_filter(jq_filter: str | None) -> object | None:
@@ -80,10 +63,11 @@ async def execute_graphql_query(
     query_string: str,
     variables: dict[str, Any] | None = None,
     jq_filter: str | None = None,
+    *,
+    session: AsyncClientSession,
 ) -> QueryResult:
     """Make a generic GraphQL API call and apply a jq filter to the result."""
     try:
-        session = await _get_global_graphql_session()
         request = GraphQLRequest(query_string, variable_values=variables)
         compiled_filter = _compile_jq_filter(jq_filter)
         result = await session.execute(request)
@@ -94,6 +78,34 @@ async def execute_graphql_query(
             error_type=type(exception).__name__,
         )
     return result
+
+
+async def connect_graphql_session() -> AsyncClientSession:
+    """Create a GraphQL client and return the session it connects with.
+
+    The session holds the client and the client holds the transport, so
+    referencing the session keeps the whole connection alive.
+    """
+    client = _create_graphql_client()
+    connected = await client.connect_async()  # pyright: ignore[reportUnknownMemberType]
+    return cast("AsyncClientSession", connected)
+
+
+class SessionGraphQLExecutor:
+    """GraphQL executor that runs each query over an injected session."""
+
+    def __init__(self, session: AsyncClientSession = Inject()) -> None:
+        """Hold the GraphQL session that runs the queries."""
+        self._session = session
+
+    async def execute(
+        self,
+        query_string: str,
+        variables: dict[str, object] | None = None,
+        jq_filter: str | None = None,
+    ) -> QueryResult:
+        """Run one GraphQL query on the injected session."""
+        return await execute_graphql_query(query_string, variables, jq_filter=jq_filter, session=self._session)
 
 
 async def fetch_graphql_schema() -> GraphQLSchema:

@@ -1,18 +1,25 @@
 """Server setup and configuration for Open Targets Platform MCP."""
 
 import base64
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from importlib import metadata, resources
 from typing import Any
 
 import fastmcp
 from fastmcp import FastMCP
+from fastmcp.server.lifespan import Lifespan, lifespan
 from fastmcp.server.middleware.timing import DetailedTimingMiddleware
+from gql.client import AsyncClientSession
 from mcp.types import Icon
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
 
 from open_targets_platform_mcp import __version__
+from open_targets_platform_mcp.client.graphql import (
+    SessionGraphQLExecutor,
+    connect_graphql_session,
+)
+from open_targets_platform_mcp.di import Container
 from open_targets_platform_mcp.helper import build_description
 from open_targets_platform_mcp.middleware.handshake_exempt_rate_limiting import HandshakeExemptRateLimitingMiddleware
 from open_targets_platform_mcp.settings import settings
@@ -25,13 +32,39 @@ from open_targets_platform_mcp.tools import (
     query_without_jq,
     search_entities,
 )
+from open_targets_platform_mcp.tools.executors import GraphQLExecutor
 from open_targets_platform_mcp.tools.schema.schema import build_schema_docstring
 
 
-def create_server() -> FastMCP:
+def _build_server_lifespan(container: Container | None) -> Lifespan:
+    """Build the lifespan that publishes a container to the served requests.
+
+    Args:
+        container: Container to publish; when None, the lifespan creates a
+            fresh container for its server.
+    """
+
+    @lifespan
+    async def _server_lifespan(_server: FastMCP[dict[str, object]]) -> AsyncIterator[dict[str, object]]:
+        """Publish this server's container and register the tool bindings."""
+        server_container = container if container is not None else Container()
+        server_container.bind_default(AsyncClientSession, connect_graphql_session)
+        server_container.bind_default(GraphQLExecutor, SessionGraphQLExecutor)
+        yield {"container": server_container}
+
+    return _server_lifespan
+
+
+def create_server(container: Container | None = None) -> FastMCP:
     """Set up the MCP server and register all tools.
 
     This function registers tools based on current configuration.
+
+    Args:
+        container: DI container to publish to the server lifespan. Each
+            server carries its own container; pass one to control the
+            bindings a served app resolves. When omitted, the lifespan
+            creates a fresh container for this server.
 
     Returns:
         FastMCP: Configured MCP server instance with all tools registered
@@ -51,6 +84,7 @@ def create_server() -> FastMCP:
         version=__version__,
         icons=[Icon(src=data_uri, mimeType="image/png")],
         mask_error_details=True,
+        lifespan=_build_server_lifespan(container),
     )
 
     def register_tool(

@@ -6,10 +6,12 @@ import json
 import re
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, patch
 
 import pytest
+from gql.client import AsyncClientSession
 from graphql import build_schema
+
+from open_targets_platform_mcp.di import Container
 
 # ---------------------------------------------------------------------------
 # --live flag
@@ -77,6 +79,9 @@ class CassetteSession:
     def __init__(self, cassette: list[dict]) -> None:
         self._cassette = cassette
 
+    async def close(self) -> None:
+        """Mirror AsyncClientSession.close so shutdown paths can call it."""
+
     async def execute(self, request: Any) -> dict:  # noqa: ANN401
         from gql import GraphQLRequest
         from gql.transport.exceptions import TransportQueryError
@@ -117,34 +122,25 @@ def graphql_schema():
     return build_schema(sdl)
 
 
-@pytest.fixture(autouse=True)
-def reset_graphql_runtime():
-    """Reset the global gql session between tests so mocks don't bleed."""
-    import open_targets_platform_mcp.client.graphql as gql_module
-
-    gql_module._runtime_state.session = None
-    gql_module._runtime_state.client = None
-    yield
-    gql_module._runtime_state.session = None
-    gql_module._runtime_state.client = None
+@pytest.fixture
+def di_container() -> Container:
+    """Return a fresh container for the server instance under test."""
+    return Container()
 
 
 @pytest.fixture
-def mock_gql_session(live, cassette):
-    """Patch _get_global_graphql_session to return a CassetteSession.
+def mock_gql_session(live, cassette, di_container: Container):
+    """Override the container's session binding with a cassette-backed session.
 
-    When --live is passed the patch is skipped and the real session is used.
+    When --live is passed the override is skipped and the real session is used.
     """
     if live:
         yield None
         return
 
     session = CassetteSession(cassette)
-    with patch(
-        "open_targets_platform_mcp.client.graphql._get_global_graphql_session",
-        new=AsyncMock(return_value=session),
-    ):
-        yield session
+    di_container.override(AsyncClientSession, session)
+    yield session
 
 
 @pytest.fixture
@@ -187,7 +183,7 @@ def mock_schema_caches(live, graphql_schema):
 
 
 @pytest.fixture
-async def mcp_client_no_jq(mock_gql_session, mock_schema_caches):
+async def mcp_client_no_jq(mock_gql_session, mock_schema_caches, di_container: Container):
     """Open an in-process fastmcp Client with all mocks active.
 
     Depends on both mock_gql_session and mock_schema_caches so that all tool
@@ -197,13 +193,13 @@ async def mcp_client_no_jq(mock_gql_session, mock_schema_caches):
 
     from open_targets_platform_mcp.create_server import create_server
 
-    server = create_server()
+    server = create_server(container=di_container)
     async with Client(server) as client:
         yield client
 
 
 @pytest.fixture
-async def mcp_client_jq(mock_gql_session, mock_schema_caches):
+async def mcp_client_jq(mock_gql_session, mock_schema_caches, di_container: Container):
     """Like mcp_client but with jq_enabled=True.
 
     Used to test jq-specific tool behaviour through the MCP protocol.
@@ -215,7 +211,7 @@ async def mcp_client_jq(mock_gql_session, mock_schema_caches):
 
     settings.jq_enabled = True
     try:
-        server = create_server()
+        server = create_server(container=di_container)
         async with Client(server) as client:
             yield client
     finally:
