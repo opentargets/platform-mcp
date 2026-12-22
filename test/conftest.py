@@ -151,8 +151,9 @@ def mock_schema_resource(
 ) -> GraphQLSchema | None:
     """Override the container's schema binding with the captured schema.
 
-    The catalog computes its graph and subschemas through the real factories
-    on first access; the override only supplies the schema resource itself.
+    The service computes its type graph and categories through the real
+    factories on first access; the override only supplies the schema
+    resource itself.
     When --live is passed the override is skipped so the production factory
     fetches from the real API on first use.
     """

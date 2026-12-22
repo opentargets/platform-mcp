@@ -1,14 +1,21 @@
+from enum import Enum
 from typing import Any, Literal
 
 from pydantic import HttpUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from open_targets_platform_mcp import __version__
-from open_targets_platform_mcp.types import TransportType
 
 # Open Targets Platform release this server targets. Keep in step with the
 # pinned api_endpoint below.
 PLATFORM_VERSION = "26.12"
+
+
+class TransportType(str, Enum):
+    """Transport the server serves on."""
+
+    STDIO = "stdio"
+    HTTP = "http"
 
 
 class Settings(BaseSettings):

@@ -6,7 +6,7 @@ from gql.client import AsyncClientSession
 
 from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.query_result import QueryResult
-from open_targets_platform_mcp.services.graphql.client import execute_graphql_query
+from open_targets_platform_mcp.services.graphql.transport.client import execute_graphql_query
 
 
 class GraphQLExecutor(Protocol):

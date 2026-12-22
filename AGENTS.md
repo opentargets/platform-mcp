@@ -32,6 +32,7 @@ Guidance for AI coding agents working in this repository.
 
 ## Layering — tools and services
 
-- Tools depend only on the public surface of the `services` package (`open_targets_platform_mcp.services.graphql` re-exports the injectable contracts and their concrete classes).
-- Services never import `tools`; graph and subschema helpers shared by the schema service live under `services/graphql/helper/`.
-- Only the composition root (`create_server.py`) and unit tests may deep-import service internals such as the transport plumbing in `services/graphql/client.py`.
+- Tools depend only on a service's public surface; services never import `tools`.
+- A service keeps its tool-facing modules at the package root and its internals in subpackages beneath; a tool package is one `tool.py` plus its assets, with shared helpers at the tools root.
+- Only the composition root (which owns the DI bindings and the explicit tool inventory) and unit tests may deep-import service internals.
+- `test/*_layering.py` enforces the allowed import sets.

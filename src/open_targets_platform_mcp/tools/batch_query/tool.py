@@ -4,18 +4,17 @@ from importlib import resources
 from typing import Annotated, Any
 
 from fastmcp.tools import tool
-from fastmcp.tools.tool_transform import ArgTransformConfig, ToolTransformConfig
 
 from open_targets_platform_mcp.di import Inject
-from open_targets_platform_mcp.helper import build_description, clone_function_with_removed_parameter
 from open_targets_platform_mcp.model.query_result import BatchQueryResult
 from open_targets_platform_mcp.services.graphql import GraphQLExecutor
-from open_targets_platform_mcp.tools.batch_query.impl import run_batch_query
+from open_targets_platform_mcp.tools.batch import run_batch_query
+from open_targets_platform_mcp.tools.render import build_description, without_parameter
 
 _DESCRIPTIONS = resources.files("open_targets_platform_mcp.tools.batch_query")
 
 
-async def batch_query_with_jq(
+async def batch_query_open_targets_graphql(
     query_string: Annotated[
         str,
         "The GraphQL query string to execute for all variable sets.",
@@ -40,24 +39,21 @@ async def batch_query_with_jq(
     BatchQueryResult,
     "Results keyed by the specified field value, with execution summary.",
 ]:
+    """Run the query once per variable set and summarize the outcomes."""
     return await run_batch_query(query_string, variables_list, key_field, jq_filter, executor=executor)
 
 
-_NO_JQ_DESCRIPTION = build_description(
-    clone_function_with_removed_parameter(batch_query_with_jq, "jq_filter"),
+NO_JQ_TRANSFORM = without_parameter(
+    batch_query_open_targets_graphql,
+    "jq_filter",
     _DESCRIPTIONS.joinpath("without_jq_description.md").read_text(encoding="utf-8"),
 )
 
-batch_query_with_jq = tool(
+batch_query_open_targets_graphql = tool(
     name="batch_query_open_targets_graphql",
     description=build_description(
-        batch_query_with_jq,
+        batch_query_open_targets_graphql,
         _DESCRIPTIONS.joinpath("with_jq_description.md").read_text(encoding="utf-8"),
     ),
     annotations={"readOnlyHint": True},
-)(batch_query_with_jq)
-
-NO_JQ_TRANSFORM = ToolTransformConfig(
-    description=_NO_JQ_DESCRIPTION,
-    arguments={"jq_filter": ArgTransformConfig(hide=True)},
-)
+)(batch_query_open_targets_graphql)

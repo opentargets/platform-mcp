@@ -5,10 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from fastmcp import Client
 from fastmcp.exceptions import ToolError
-
-from open_targets_platform_mcp.di import Container
 
 # ---------------------------------------------------------------------------
 # get_open_targets_graphql_schema
@@ -197,20 +194,20 @@ class TestCategoriesIntegrity:
     async def test_every_schema_type_is_defined_in_some_category(
         self,
         graphql_schema,
-        mock_schema_resource,
-        di_container: Container,
     ):
-        # A type that is only referenced (never defined) in every category
-        # subschema can't be queried without falling back to
+        # A type that is only referenced (never defined) by every category's
+        # expansion can't be queried without falling back to
         # get_type_dependencies, e.g. when a schema release adds new types
         # that categories.json doesn't seed.
-        from open_targets_platform_mcp.create_server import create_server
-        from open_targets_platform_mcp.services.graphql import SchemaCatalog
+        from open_targets_platform_mcp.services.graphql.domain.categories import expand_types, load_categories
+        from open_targets_platform_mcp.services.graphql.domain.type_graph import build_type_graph
+        from open_targets_platform_mcp.settings import settings
 
-        async with Client(create_server(container=di_container)):
-            catalog = await di_container.resolve(SchemaCatalog)
-        subschemas = await catalog.subschemas()
-        defined = set().union(*(s.types for s in subschemas.subschemas.values()))
+        graph = build_type_graph(graphql_schema)
+        max_depth = None if settings.subschema_depth == "exhaustive" else settings.subschema_depth
+        defined = set().union(
+            *(expand_types(category, graph, max_depth) for category in load_categories().values()),
+        )
         schema_types = {
             name
             for name in graphql_schema.type_map
@@ -218,4 +215,4 @@ class TestCategoriesIntegrity:
         }
 
         undefined = sorted(schema_types - defined)
-        assert undefined == [], "Schema types not defined in any category subschema:\n" + "\n".join(undefined)
+        assert undefined == [], "Schema types not defined in any category expansion:\n" + "\n".join(undefined)

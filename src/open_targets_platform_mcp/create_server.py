@@ -3,13 +3,12 @@
 import base64
 from collections.abc import AsyncIterator, Sequence
 from importlib import metadata, resources
-from pathlib import Path
 
 import fastmcp
 from fastmcp import FastMCP
 from fastmcp.server.lifespan import Lifespan, lifespan
 from fastmcp.server.middleware.timing import DetailedTimingMiddleware
-from fastmcp.server.providers import FileSystemProvider
+from fastmcp.server.providers import LocalProvider
 from fastmcp.server.transforms import ToolTransform
 from gql.client import AsyncClientSession
 from graphql import GraphQLSchema
@@ -22,20 +21,21 @@ from open_targets_platform_mcp.di import Container
 from open_targets_platform_mcp.middleware.handshake_exempt_rate_limiting import HandshakeExemptRateLimitingMiddleware
 from open_targets_platform_mcp.services.graphql import (
     GraphQLExecutor,
-    SchemaCatalog,
+    SchemaService,
     SessionGraphQLExecutor,
 )
 
 # Service internals stay private to the services package; the composition
 # root imports them because it owns the wiring.
-from open_targets_platform_mcp.services.graphql.client import connect_graphql_session, fetch_graphql_schema
+from open_targets_platform_mcp.services.graphql.transport.client import connect_graphql_session, fetch_graphql_schema
 from open_targets_platform_mcp.settings import settings
 from open_targets_platform_mcp.tools.batch_query.tool import NO_JQ_TRANSFORM as BATCH_NO_JQ_TRANSFORM
+from open_targets_platform_mcp.tools.batch_query.tool import batch_query_open_targets_graphql
 from open_targets_platform_mcp.tools.query.tool import NO_JQ_TRANSFORM as QUERY_NO_JQ_TRANSFORM
-
-# Component modules discovered through FileSystemProvider roots; the shared
-# implementations beside them stay outside the scanned roots.
-_TOOLS_DIR = Path(__file__).parent / "tools"
+from open_targets_platform_mcp.tools.query.tool import query_open_targets_graphql
+from open_targets_platform_mcp.tools.schema.tool import get_open_targets_graphql_schema
+from open_targets_platform_mcp.tools.search_entities.tool import search_entities
+from open_targets_platform_mcp.tools.type_dependencies.tool import get_type_dependencies
 
 
 def _build_server_lifespan(container: Container | None) -> Lifespan:
@@ -53,20 +53,21 @@ def _build_server_lifespan(container: Container | None) -> Lifespan:
         server_container.bind_default(AsyncClientSession, connect_graphql_session)
         server_container.bind_default(GraphQLExecutor, SessionGraphQLExecutor)
         server_container.bind_default(GraphQLSchema, fetch_graphql_schema)
-        server_container.bind_default(SchemaCatalog, SchemaCatalog)
+        server_container.bind_default(SchemaService, SchemaService)
         yield {"container": server_container}
 
     return _server_lifespan
 
 
-def _build_tool_providers() -> list[FileSystemProvider]:
-    """Discover the tool components from their module files."""
-    return [
-        FileSystemProvider(_TOOLS_DIR / "schema" / "tools.py"),
-        FileSystemProvider(_TOOLS_DIR / "search_entities" / "tool.py"),
-        FileSystemProvider(_TOOLS_DIR / "query" / "tool.py"),
-        FileSystemProvider(_TOOLS_DIR / "batch_query" / "tool.py"),
-    ]
+def _build_tool_provider() -> LocalProvider:
+    """Register the tool surface; the calls below are the inventory."""
+    provider = LocalProvider()
+    provider.add_tool(query_open_targets_graphql)
+    provider.add_tool(batch_query_open_targets_graphql)
+    provider.add_tool(search_entities)
+    provider.add_tool(get_open_targets_graphql_schema)
+    provider.add_tool(get_type_dependencies)
+    return provider
 
 
 def _build_nojq_transform() -> ToolTransform:
@@ -80,10 +81,11 @@ def _build_nojq_transform() -> ToolTransform:
 
 
 def create_server(container: Container | None = None) -> FastMCP:
-    """Set up the MCP server with discovered tools.
+    """Set up the MCP server with its registered tools.
 
-    Tool components are discovered from their module files through
-    FileSystemProvider roots. When jq filtering is disabled, a tool
+    Tool components are imported from their modules and registered through a
+    LocalProvider, so a broken tool module fails at startup rather than
+    silently shrinking the surface. When jq filtering is disabled, a tool
     transform hides the jq_filter argument and swaps in the jq-free
     descriptions at construction time.
 
@@ -117,7 +119,7 @@ def create_server(container: Container | None = None) -> FastMCP:
         mask_error_details=True,
         lifespan=_build_server_lifespan(container),
         transforms=transforms,
-        providers=_build_tool_providers(),
+        providers=[_build_tool_provider()],
     )
 
     if settings.rate_limiting_enabled:

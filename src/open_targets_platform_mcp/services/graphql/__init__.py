@@ -1,13 +1,18 @@
-"""Public surface of the GraphQL service tier."""
+"""Public surface of the GraphQL service tier.
 
-from open_targets_platform_mcp.services.graphql.catalog import SchemaCatalog
+The dependency arrow runs domain <- render <- schema service.
+"""
+
+from open_targets_platform_mcp.services.graphql.domain.categories import category_summaries
 from open_targets_platform_mcp.services.graphql.executor import (
     GraphQLExecutor,
     SessionGraphQLExecutor,
 )
+from open_targets_platform_mcp.services.graphql.schema_service import SchemaService
 
 __all__ = [
     "GraphQLExecutor",
-    "SchemaCatalog",
+    "SchemaService",
     "SessionGraphQLExecutor",
+    "category_summaries",
 ]

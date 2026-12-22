@@ -1,4 +1,4 @@
-"""Shared batch query execution for the Open Targets Platform batch tool."""
+"""Execute one GraphQL query over many variable sets."""
 
 import asyncio
 
@@ -13,7 +13,7 @@ from open_targets_platform_mcp.model.query_result import (
 from open_targets_platform_mcp.services.graphql import GraphQLExecutor
 
 
-async def _handle_single_query(
+async def _run_one(
     index: int,
     query_string: str,
     variables: dict[str, object],
@@ -23,6 +23,7 @@ async def _handle_single_query(
     *,
     executor: GraphQLExecutor,
 ) -> BatchQueryResultItem:
+    """Run the query for one variable set and key the result by *key_field*."""
     async with semaphore:
         query_id = str(variables[key_field])
         result = await executor.execute(query_string, variables, jq_filter)
@@ -49,7 +50,7 @@ async def run_batch_query(
     # Serialise execution; drop the semaphore once a client cache lands.
     semaphore = asyncio.Semaphore(1)
     tasks = [
-        _handle_single_query(idx, query_string, variables, key_field, jq_filter, semaphore, executor=executor)
+        _run_one(idx, query_string, variables, key_field, jq_filter, semaphore, executor=executor)
         for idx, variables in enumerate(variables_list)
     ]
     results = await asyncio.gather(*tasks)

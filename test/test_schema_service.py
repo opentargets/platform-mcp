@@ -1,5 +1,5 @@
 # ruff: noqa: INP001
-"""Tests for the SchemaCatalog service and its container wiring."""
+"""Tests for the SchemaService and its container wiring."""
 
 from __future__ import annotations
 
@@ -10,17 +10,17 @@ from graphql import GraphQLSchema, build_schema
 
 from open_targets_platform_mcp.create_server import create_server
 from open_targets_platform_mcp.di import Container
-from open_targets_platform_mcp.services.graphql import SchemaCatalog
+from open_targets_platform_mcp.services.graphql import SchemaService
 
 _TINY_SDL = "type Tiny { name: String }"
 
 
-async def test_lifespan_registers_schema_and_catalog_and_defers_materialization(
+async def test_lifespan_registers_schema_and_service_and_defers_materialization(
     mock_schema_resource: GraphQLSchema | None,
     di_container: Container,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The server lifespan registers the schema and catalog bindings.
+    """The server lifespan registers the schema and service bindings.
 
     Entering the client only binds the keys: no key resolves at boot, so
     nothing is fetched or constructed until the first use. With the mocked
@@ -46,17 +46,17 @@ async def test_lifespan_registers_schema_and_catalog_and_defers_materialization(
             schema = await c.resolve(GraphQLSchema)
             assert schema is mock_schema_resource
 
-            catalog = await c.resolve(SchemaCatalog)
-            assert isinstance(catalog, SchemaCatalog)
-            assert await catalog.schema() is mock_schema_resource
+            service = await c.resolve(SchemaService)
+            assert isinstance(service, SchemaService)
+            assert service._schema is mock_schema_resource
 
 
 async def test_servers_never_cross_share_schemas(graphql_schema: GraphQLSchema) -> None:
     """Two servers with different schema overrides never share schemas.
 
-    Each container materializes its own catalog around its own schema
+    Each container materializes its own service around its own schema
     instance, so the type that exists only in the first server's schema is
-    unknown to the second server's catalog.
+    unknown to the second server's service.
     """
     tiny_schema = build_schema(_TINY_SDL)
 
@@ -73,18 +73,18 @@ async def test_servers_never_cross_share_schemas(graphql_schema: GraphQLSchema) 
         with pytest.raises(ToolError):
             await client.call_tool("get_type_dependencies", {"type_names": ["Target"]})
 
-    first_catalog = await first.resolve(SchemaCatalog)
-    second_catalog = await second.resolve(SchemaCatalog)
+    first_service = await first.resolve(SchemaService)
+    second_service = await second.resolve(SchemaService)
 
-    assert first_catalog is not second_catalog
-    assert await first_catalog.schema() is graphql_schema
-    assert await second_catalog.schema() is tiny_schema
+    assert first_service is not second_service
+    assert first_service._schema is graphql_schema
+    assert second_service._schema is tiny_schema
 
 
-async def test_repeated_schema_tool_calls_share_one_catalog_and_schema(graphql_schema: GraphQLSchema) -> None:
-    """N schema-tool calls see one consistent schema from one catalog.
+async def test_repeated_schema_tool_calls_share_one_service_and_schema(graphql_schema: GraphQLSchema) -> None:
+    """N schema-tool calls see one consistent schema from one service.
 
-    The container materializes the catalog once and the schema binding hands
+    The container materializes the service once and the schema binding hands
     out the same instance every time, so every later resolve and every tool
     call reuses both.
     """
@@ -98,9 +98,38 @@ async def test_repeated_schema_tool_calls_share_one_catalog_and_schema(graphql_s
                 {"categories": ["clinical-genetics"]},
             )
             assert not result.is_error
-        first = await c.resolve(SchemaCatalog)
-        second = await c.resolve(SchemaCatalog)
+        first = await c.resolve(SchemaService)
+        second = await c.resolve(SchemaService)
 
     assert first is second
-    assert await first.schema() is graphql_schema
-    assert await second.schema() is graphql_schema
+    assert first._schema is graphql_schema
+    assert second._schema is graphql_schema
+
+
+async def test_tool_calls_observe_identical_composed_artifacts(graphql_schema: GraphQLSchema) -> None:
+    """N schema-tool calls see one service holding the same composed graph.
+
+    Construction composes the type graph once; later tool calls read that
+    same instance rather than recomposing it.
+    """
+    c = Container()
+    c.override(GraphQLSchema, graphql_schema)
+
+    calls = [
+        ("get_open_targets_graphql_schema", {"categories": ["clinical-genetics"]}),
+        ("get_type_dependencies", {"type_names": ["Target"]}),
+    ]
+
+    async with Client(create_server(container=c)) as client:
+        for tool_name, arguments in calls:
+            result = await client.call_tool(tool_name, arguments)
+            assert not result.is_error
+        service = await c.resolve(SchemaService)
+        graph = service._graph
+
+        for tool_name, arguments in calls:
+            result = await client.call_tool(tool_name, arguments)
+            assert not result.is_error
+
+    assert (await c.resolve(SchemaService)) is service
+    assert service._graph is graph
