@@ -12,8 +12,11 @@ from open_targets_platform_mcp.create_server import create_server
 from open_targets_platform_mcp.di import Container
 from open_targets_platform_mcp.model.query_result import QueryResult
 from open_targets_platform_mcp.services.graphql import GraphQLSchemaService, GraphQLTransportService
+from open_targets_platform_mcp.settings import Settings, settings
 
 _TINY_SDL = "type Tiny { name: String }"
+_SHALLOW_DEPTH = 1
+_DEEP_DEPTH = 3
 _NO_QUERIES = "schema tests never execute queries"
 
 
@@ -90,6 +93,38 @@ async def test_servers_never_cross_share_schemas(graphql_schema: GraphQLSchema) 
     assert first_service is not second_service
     assert first_service._schema is graphql_schema
     assert second_service._schema is tiny_schema
+
+
+async def test_each_container_serves_its_own_settings(graphql_schema: GraphQLSchema) -> None:
+    """The depth limit comes from the container's settings, not process state.
+
+    Two containers bound to different settings materialize services with
+    different limits, which is the point of injecting configuration.
+    """
+    shallow = Container()
+    deep = Container()
+    for container, depth in ((shallow, _SHALLOW_DEPTH), (deep, _DEEP_DEPTH)):
+        container.bind_default(GraphQLTransportService, _StubTransport(graphql_schema))
+        container.bind_default(Settings, Settings(subschema_depth=depth))
+        container.bind_default(GraphQLSchemaService, GraphQLSchemaService)
+
+    shallow_service = await shallow.resolve(GraphQLSchemaService)
+    deep_service = await deep.resolve(GraphQLSchemaService)
+
+    assert shallow_service._max_depth == _SHALLOW_DEPTH
+    assert deep_service._max_depth == _DEEP_DEPTH
+
+
+async def test_lifespan_binds_the_settings_it_was_built_from(di_container: Container) -> None:
+    """The composition root binds the settings the server was built from.
+
+    Services resolve the settings object instead of reaching for the
+    module-level instance themselves.
+    """
+    async with Client(create_server(container=di_container)):
+        bound = await di_container.resolve(Settings)
+
+    assert bound is settings
 
 
 async def test_repeated_schema_tool_calls_share_one_service_and_schema(graphql_schema: GraphQLSchema) -> None:

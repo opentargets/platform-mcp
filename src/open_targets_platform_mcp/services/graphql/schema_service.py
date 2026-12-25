@@ -29,7 +29,7 @@ from graphql import (
 
 from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.services.graphql.transport_service import GraphQLTransportService
-from open_targets_platform_mcp.settings import settings
+from open_targets_platform_mcp.settings import Settings
 
 # Built-in scalar types to filter out
 _BUILTIN_SCALARS = {"String", "Int", "Float", "Boolean", "ID"}
@@ -314,12 +314,11 @@ class GraphQLSchemaService:
     the first tool call and boot stays network-free.
     """
 
-    def __init__(self, transport: GraphQLTransportService = Inject()) -> None:
+    def __init__(self, transport: GraphQLTransportService = Inject(), settings: Settings = Inject()) -> None:
         """Hold the transport that supplies the schema, plus the depth limit."""
         self._transport = transport
         self._categories: dict[str, _Category] = _load_categories()
-        depth = settings.subschema_depth
-        self._max_depth: int | None = None if depth == "exhaustive" else depth
+        self._max_depth = None if settings.subschema_depth == "exhaustive" else settings.subschema_depth
         self._schema: GraphQLSchema | None = None
         self._graph: _TypeGraph | None = None
 

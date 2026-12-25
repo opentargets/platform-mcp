@@ -22,7 +22,7 @@ from open_targets_platform_mcp.services.graphql import (
     GraphQLSessionTransportService,
     GraphQLTransportService,
 )
-from open_targets_platform_mcp.settings import settings
+from open_targets_platform_mcp.settings import Settings, settings
 from open_targets_platform_mcp.tools.batch_query.tool import NO_JQ_TRANSFORM as BATCH_NO_JQ_TRANSFORM
 from open_targets_platform_mcp.tools.batch_query.tool import batch_query_open_targets_graphql
 from open_targets_platform_mcp.tools.query.tool import NO_JQ_TRANSFORM as QUERY_NO_JQ_TRANSFORM
@@ -44,6 +44,7 @@ def _build_server_lifespan(container: Container | None) -> Lifespan:
     async def _server_lifespan(_server: FastMCP[dict[str, object]]) -> AsyncIterator[dict[str, object]]:
         """Publish this server's container and register the bindings."""
         server_container = container if container is not None else Container()
+        server_container.bind_default(Settings, settings)
         server_container.bind_default(GraphQLTransportService, GraphQLSessionTransportService)
         server_container.bind_default(GraphQLSchemaService, GraphQLSchemaService)
         yield {"container": server_container}

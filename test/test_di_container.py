@@ -21,6 +21,7 @@ from open_targets_platform_mcp.services.graphql.transport_service import (
     GraphQLSessionTransportService,
     _connect_graphql_session,
 )
+from open_targets_platform_mcp.settings import Settings
 
 _TARGET_QUERY = """
 query TargetQuery($ensemblId: String!) {
@@ -57,7 +58,7 @@ EXPECTED_RESOLVES = 3
 async def test_container_resolve_is_stable() -> None:
     """Resolving the same key repeatedly returns the identical instance."""
     fresh = Container()
-    impl = GraphQLSessionTransportService()
+    impl = GraphQLSessionTransportService(Settings())
     fresh.bind_default(GraphQLTransportService, impl)
 
     assert await fresh.resolve(GraphQLTransportService) is impl
@@ -67,9 +68,9 @@ async def test_container_resolve_is_stable() -> None:
 async def test_container_override_and_reset() -> None:
     """An override replaces the bound implementation until reset()."""
     fresh = Container()
-    default = GraphQLSessionTransportService()
+    default = GraphQLSessionTransportService(Settings())
     fresh.bind_default(GraphQLTransportService, default)
-    stub = GraphQLSessionTransportService()
+    stub = GraphQLSessionTransportService(Settings())
 
     fresh.override(GraphQLTransportService, stub)
     assert await fresh.resolve(GraphQLTransportService) is stub
@@ -338,13 +339,16 @@ async def test_one_connect_shared_across_calls(
     """
     session = CassetteSession(cassette)
     connects = 0
+    seen: list[Settings] = []
 
     class FakeClient:
+        def __init__(self, settings: Settings) -> None:
+            seen.append(settings)
+
         async def connect_async(self) -> CassetteSession:
             nonlocal connects
             connects += 1
             return session
-
     monkeypatch.setattr(gql_module, "_create_graphql_client", FakeClient)
 
     server_container = Container()
@@ -376,19 +380,27 @@ async def test_one_connect_shared_across_calls(
 
     assert connects == 1
     assert resolves == EXPECTED_RESOLVES
+    assert len(seen) == 1
 
 
 async def test_the_private_session_factory_returns_a_connected_session(monkeypatch: pytest.MonkeyPatch) -> None:
     """The session factory connects a client and returns its session."""
     session = CassetteSession([])
+    settings = Settings()
+    received: list[Settings] = []
 
     class FakeClient:
+        def __init__(self, supplied: Settings) -> None:
+            received.append(supplied)
+
         async def connect_async(self) -> CassetteSession:
             return session
 
     monkeypatch.setattr(gql_module, "_create_graphql_client", FakeClient)
 
-    connected = await _connect_graphql_session()
+    connected = await _connect_graphql_session(settings)
+
+    assert received == [settings]
 
     assert connected is session
 
@@ -517,7 +529,7 @@ async def test_servers_never_cross_share_sessions(
     ]
     sessions = iter([CassetteSession(meta_records), CassetteSession(target_records)])
 
-    async def fake_connect() -> CassetteSession:
+    async def fake_connect(_settings: Settings) -> CassetteSession:
         return next(sessions)
 
     monkeypatch.setattr(gql_module, "_connect_graphql_session", fake_connect)

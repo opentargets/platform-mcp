@@ -14,9 +14,10 @@ from gql.transport.aiohttp import AIOHTTPTransport
 from graphql import GraphQLSchema
 
 from open_targets_platform_mcp import __dist_name__, __version__
+from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.exception import JqCompilationError
 from open_targets_platform_mcp.model.query_result import QueryResult
-from open_targets_platform_mcp.settings import settings
+from open_targets_platform_mcp.settings import Settings
 
 
 class GraphQLTransportService(Protocol):
@@ -43,8 +44,9 @@ class GraphQLSessionTransportService:
     load the first time a query or a schema request needs them.
     """
 
-    def __init__(self) -> None:
-        """Start without a session or schema; both open on first use."""
+    def __init__(self, settings: Settings = Inject()) -> None:
+        """Hold the settings the session and schema fetch need."""
+        self._settings = settings
         self._session: AsyncClientSession | None = None
         self._schema: GraphQLSchema | None = None
 
@@ -61,31 +63,31 @@ class GraphQLSessionTransportService:
     async def _connected(self) -> AsyncClientSession:
         """Return the session, connecting it on first use."""
         if self._session is None:
-            self._session = await _connect_graphql_session()
+            self._session = await _connect_graphql_session(self._settings)
         return self._session
 
     async def schema(self) -> GraphQLSchema:
         """Return the schema, fetching it the first time it is asked for."""
         if self._schema is None:
-            self._schema = await _fetch_graphql_schema()
+            self._schema = await _fetch_graphql_schema(self._settings)
         return self._schema
 
 
-async def _connect_graphql_session() -> AsyncClientSession:
+async def _connect_graphql_session(settings: Settings) -> AsyncClientSession:
     """Create a GraphQL client and return the session it connects with.
 
     The session holds the client and the client holds the transport, so
     referencing the session keeps the whole connection alive.
     """
-    client = _create_graphql_client()
+    client = _create_graphql_client(settings)
     connected = await client.connect_async()  # pyright: ignore[reportUnknownMemberType]
     return cast("AsyncClientSession", connected)
 
 
-async def _fetch_graphql_schema() -> GraphQLSchema:
+async def _fetch_graphql_schema(settings: Settings) -> GraphQLSchema:
     """Fetch the GraphQL schema from the configured endpoint URL."""
     # Create a client with schema fetching enabled.
-    client = _create_graphql_client(fetch_schema_from_transport=True)
+    client = _create_graphql_client(settings, fetch_schema_from_transport=True)
 
     async with client:
         # The schema is automatically fetched and stored in the client
@@ -96,7 +98,7 @@ async def _fetch_graphql_schema() -> GraphQLSchema:
         return client.schema
 
 
-def _create_graphql_client(*, fetch_schema_from_transport: bool = False) -> Client:
+def _create_graphql_client(settings: Settings, *, fetch_schema_from_transport: bool = False) -> Client:
     user_agent = f"{__dist_name__}/{__version__}"
     if settings.http_base_url:
         user_agent += f" ({settings.http_base_url})"
