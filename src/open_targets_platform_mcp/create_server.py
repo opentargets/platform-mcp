@@ -10,24 +10,18 @@ from fastmcp.server.lifespan import Lifespan, lifespan
 from fastmcp.server.middleware.timing import DetailedTimingMiddleware
 from fastmcp.server.providers import LocalProvider
 from fastmcp.server.transforms import ToolTransform
-from gql.client import AsyncClientSession
-from graphql import GraphQLSchema
 from mcp.types import Icon
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
 
 from open_targets_platform_mcp import __version__
 from open_targets_platform_mcp.di import Container
-from open_targets_platform_mcp.middleware.handshake_exempt_rate_limiting import HandshakeExemptRateLimitingMiddleware
+from open_targets_platform_mcp.middleware import HandshakeExemptRateLimitingMiddleware
 from open_targets_platform_mcp.services.graphql import (
-    GraphQLExecutor,
-    SchemaService,
-    SessionGraphQLExecutor,
+    GraphQLSchemaService,
+    GraphQLSessionTransportService,
+    GraphQLTransportService,
 )
-
-# Service internals stay private to the services package; the composition
-# root imports them because it owns the wiring.
-from open_targets_platform_mcp.services.graphql.transport.client import connect_graphql_session, fetch_graphql_schema
 from open_targets_platform_mcp.settings import settings
 from open_targets_platform_mcp.tools.batch_query.tool import NO_JQ_TRANSFORM as BATCH_NO_JQ_TRANSFORM
 from open_targets_platform_mcp.tools.batch_query.tool import batch_query_open_targets_graphql
@@ -48,12 +42,10 @@ def _build_server_lifespan(container: Container | None) -> Lifespan:
 
     @lifespan
     async def _server_lifespan(_server: FastMCP[dict[str, object]]) -> AsyncIterator[dict[str, object]]:
-        """Publish this server's container and register the tool bindings."""
+        """Publish this server's container and register the bindings."""
         server_container = container if container is not None else Container()
-        server_container.bind_default(AsyncClientSession, connect_graphql_session)
-        server_container.bind_default(GraphQLExecutor, SessionGraphQLExecutor)
-        server_container.bind_default(GraphQLSchema, fetch_graphql_schema)
-        server_container.bind_default(SchemaService, SchemaService)
+        server_container.bind_default(GraphQLTransportService, GraphQLSessionTransportService)
+        server_container.bind_default(GraphQLSchemaService, GraphQLSchemaService)
         yield {"container": server_container}
 
     return _server_lifespan

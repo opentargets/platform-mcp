@@ -7,7 +7,7 @@ from fastmcp.tools import tool
 from pydantic import Field
 
 from open_targets_platform_mcp.di import Inject
-from open_targets_platform_mcp.services.graphql import SchemaService
+from open_targets_platform_mcp.services.graphql import GraphQLSchemaService
 from open_targets_platform_mcp.tools.render import build_description
 
 _DESCRIPTIONS = resources.files("open_targets_platform_mcp.tools.type_dependencies")
@@ -23,7 +23,7 @@ async def get_type_dependencies(
         ),
     ],
     *,
-    service: SchemaService = Inject(),
+    service: GraphQLSchemaService = Inject(),
 ) -> Annotated[
     dict[str, str],
     "Dictionary with one key per input type: SDL for types ONLY reachable from that type and 'shared' key: "

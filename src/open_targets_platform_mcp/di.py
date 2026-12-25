@@ -180,7 +180,7 @@ class _InjectMarker(Provider[object]):
             msg = (
                 "This Inject() marker is unbound. Declare it as the default "
                 "of a parameter with a plain type annotation, for example "
-                "`executor: GraphQLExecutor = Inject()`."
+                "`executor: GraphQLTransportService = Inject()`."
             )
             raise RuntimeError(msg)
         try:
@@ -204,7 +204,7 @@ def Inject() -> _T:  # noqa: N802
     """Declare a container-resolved dependency for the annotated parameter.
 
     The static return type adopts the parameter's annotation (bidirectional
-    inference), so `executor: GraphQLExecutor = Inject()` type-checks with
+    inference), so `executor: GraphQLTransportService = Inject()` type-checks with
     the real type; at runtime the marker resolves the container binding.
     """
     return cast("_T", _InjectMarker())

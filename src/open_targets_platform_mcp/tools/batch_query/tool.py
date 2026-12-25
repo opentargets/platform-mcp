@@ -7,7 +7,7 @@ from fastmcp.tools import tool
 
 from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.query_result import BatchQueryResult
-from open_targets_platform_mcp.services.graphql import GraphQLExecutor
+from open_targets_platform_mcp.services.graphql import GraphQLTransportService
 from open_targets_platform_mcp.tools.batch import run_batch_query
 from open_targets_platform_mcp.tools.render import build_description, without_parameter
 
@@ -34,7 +34,7 @@ async def batch_query_open_targets_graphql(
         'for example: `// empty`, `// []`, `// {}`, `// ""`, or any other sensible default.',
     ] = None,
     *,
-    executor: GraphQLExecutor = Inject(),
+    executor: GraphQLTransportService = Inject(),
 ) -> Annotated[
     BatchQueryResult,
     "Results keyed by the specified field value, with execution summary.",

@@ -9,16 +9,18 @@ from typing import Annotated
 import pytest
 from conftest import CassetteSession
 from fastmcp import Client
-from gql.client import AsyncClientSession
 from graphql import GraphQLSchema, build_schema
 from uncalled_for.frames import frame_scope
 
-import open_targets_platform_mcp.services.graphql.transport.client as gql_module
+import open_targets_platform_mcp.services.graphql.transport_service as gql_module
 from open_targets_platform_mcp.create_server import create_server
 from open_targets_platform_mcp.di import Container, Inject
 from open_targets_platform_mcp.model.query_result import QueryResult
-from open_targets_platform_mcp.services.graphql import GraphQLExecutor, SessionGraphQLExecutor
-from open_targets_platform_mcp.services.graphql.transport.client import connect_graphql_session
+from open_targets_platform_mcp.services.graphql import GraphQLTransportService
+from open_targets_platform_mcp.services.graphql.transport_service import (
+    GraphQLSessionTransportService,
+    _connect_graphql_session,
+)
 
 _TARGET_QUERY = """
 query TargetQuery($ensemblId: String!) {
@@ -43,11 +45,6 @@ query {
 _TINY_SCHEMA_SDL = "type Tiny { name: String }"
 
 
-async def _no_session() -> AsyncClientSession:
-    msg = "must not supply a session in this test"
-    raise AssertionError(msg)
-
-
 EXPECTED_TOOL_COUNT = 5
 EXPECTED_RESOLVES = 3
 
@@ -60,25 +57,25 @@ EXPECTED_RESOLVES = 3
 async def test_container_resolve_is_stable() -> None:
     """Resolving the same key repeatedly returns the identical instance."""
     fresh = Container()
-    impl = SessionGraphQLExecutor(_no_session)
-    fresh.bind_default(GraphQLExecutor, impl)
+    impl = GraphQLSessionTransportService()
+    fresh.bind_default(GraphQLTransportService, impl)
 
-    assert await fresh.resolve(GraphQLExecutor) is impl
-    assert await fresh.resolve(GraphQLExecutor) is impl
+    assert await fresh.resolve(GraphQLTransportService) is impl
+    assert await fresh.resolve(GraphQLTransportService) is impl
 
 
 async def test_container_override_and_reset() -> None:
     """An override replaces the bound implementation until reset()."""
     fresh = Container()
-    default = SessionGraphQLExecutor(_no_session)
-    fresh.bind_default(GraphQLExecutor, default)
-    stub = SessionGraphQLExecutor(_no_session)
+    default = GraphQLSessionTransportService()
+    fresh.bind_default(GraphQLTransportService, default)
+    stub = GraphQLSessionTransportService()
 
-    fresh.override(GraphQLExecutor, stub)
-    assert await fresh.resolve(GraphQLExecutor) is stub
+    fresh.override(GraphQLTransportService, stub)
+    assert await fresh.resolve(GraphQLTransportService) is stub
 
     fresh.reset()
-    assert await fresh.resolve(GraphQLExecutor) is default
+    assert await fresh.resolve(GraphQLTransportService) is default
 
 
 async def test_resolve_unbound_key_raises() -> None:
@@ -86,7 +83,7 @@ async def test_resolve_unbound_key_raises() -> None:
     fresh = Container()
 
     with pytest.raises(LookupError):
-        await fresh.resolve(GraphQLExecutor)
+        await fresh.resolve(GraphQLTransportService)
 
 
 # ---------------------------------------------------------------------------
@@ -265,42 +262,36 @@ async def test_factory_cycle_raises_naming_the_chain() -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_lifespan_binds_session_and_executor(
-    mock_gql_session: CassetteSession | None,
+async def test_lifespan_binds_the_transport_service(
     di_container: Container,
 ) -> None:
-    """The server lifespan registers the session and executor bindings.
+    """The server lifespan registers the transport binding.
 
-    Resolution only, so no network activity happens: the executor key holds
-    the factory class, and resolving it constructs the executor around the
-    bound cassette session instance.
+    Resolution only, so no network activity happens: the transport opens its
+    session on the first query, not when the container constructs it.
     """
     c = di_container
     async with Client(create_server(container=c)):
-        executor = await c.resolve(GraphQLExecutor)
-        assert isinstance(executor, SessionGraphQLExecutor)
-        if mock_gql_session is not None:
-            assert executor._session is mock_gql_session
+        transport = await c.resolve(GraphQLTransportService)
+
+        assert isinstance(transport, GraphQLSessionTransportService)
 
 
 async def test_materialized_executor_is_shared_across_resolves(
-    mock_gql_session: CassetteSession | None,
     di_container: Container,
 ) -> None:
-    """Repeated resolves of the executor key return the same executor.
+    """Repeated resolves of the transport key return the same transport.
 
-    The container materializes the factory class once per container, so
-    every resolve shares one executor around the bound session.
+    The container materializes the factory class once per container, so every
+    resolve shares one transport service.
     """
     c = di_container
     async with Client(create_server(container=c)):
-        first = await c.resolve(GraphQLExecutor)
-        second = await c.resolve(GraphQLExecutor)
+        first = await c.resolve(GraphQLTransportService)
+        second = await c.resolve(GraphQLTransportService)
 
-        assert isinstance(first, SessionGraphQLExecutor)
+        assert isinstance(first, GraphQLSessionTransportService)
         assert first is second
-        if mock_gql_session is not None:
-            assert first._session is mock_gql_session
 
 
 # ---------------------------------------------------------------------------
@@ -341,7 +332,7 @@ async def test_one_connect_shared_across_calls(
 ) -> None:
     """Two queries and one two-item batch connect once, resolving per call.
 
-    The default binding keeps the production session factory; only client
+    The transport opens its session through the client factory; only client
     creation is faked, so the single connect and the per-call container
     resolution of the executor key are all exercised for real.
     """
@@ -360,9 +351,9 @@ async def test_one_connect_shared_across_calls(
     resolves = 0
     original_resolve = server_container.resolve
 
-    async def counting_resolve(key: type[GraphQLExecutor]) -> GraphQLExecutor:
+    async def counting_resolve(key: type[GraphQLTransportService]) -> GraphQLTransportService:
         nonlocal resolves
-        if key is GraphQLExecutor:
+        if key is GraphQLTransportService:
             resolves += 1
         return await original_resolve(key)
 
@@ -387,7 +378,7 @@ async def test_one_connect_shared_across_calls(
     assert resolves == EXPECTED_RESOLVES
 
 
-async def test_connect_graphql_session_returns_connected_session(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_private_session_factory_returns_a_connected_session(monkeypatch: pytest.MonkeyPatch) -> None:
     """The session factory connects a client and returns its session."""
     session = CassetteSession([])
 
@@ -397,7 +388,7 @@ async def test_connect_graphql_session_returns_connected_session(monkeypatch: py
 
     monkeypatch.setattr(gql_module, "_create_graphql_client", FakeClient)
 
-    connected = await connect_graphql_session()
+    connected = await _connect_graphql_session()
 
     assert connected is session
 
@@ -423,7 +414,7 @@ class _RecordingExecutor:
         return QueryResult.create_success(data={"ok": True})
 
 
-async def echo_query(query_string: str, *, executor: GraphQLExecutor = Inject()) -> str:
+async def echo_query(query_string: str, *, executor: GraphQLTransportService = Inject()) -> str:
     """Run one query through the injected executor."""
     result = await executor.execute(query_string)
     return result.status.value
@@ -431,19 +422,19 @@ async def echo_query(query_string: str, *, executor: GraphQLExecutor = Inject())
 
 # This module defers annotations, so bind the dummy tool's executor annotation
 # to the plain type that the production tool modules carry at runtime.
-echo_query.__annotations__["executor"] = GraphQLExecutor
+echo_query.__annotations__["executor"] = GraphQLTransportService
 
 
 async def test_default_form_marker_resolves_the_annotated_type() -> None:
     """A default-form Inject() resolves the binding of the annotated type.
 
-    A throwaway tool declares `executor: GraphQLExecutor = Inject()`; calling
+    A throwaway tool declares `executor: GraphQLTransportService = Inject()`; calling
     it through an in-process client drives the real resolution path, and the
     container override must reach the stub.
     """
     stub = _RecordingExecutor()
     c = Container()
-    c.override(GraphQLExecutor, stub)
+    c.override(GraphQLTransportService, stub)
 
     mcp = create_server(container=c)
     mcp.tool(echo_query)
@@ -464,12 +455,12 @@ async def test_marker_rejects_non_plain_annotation() -> None:
     the offending annotation.
     """
 
-    async def _misused(executor: Annotated[GraphQLExecutor, Inject()]) -> None:
+    async def _misused(executor: Annotated[GraphQLTransportService, Inject()]) -> None:
         """Unreachable body: resolution rejects the annotation form."""
 
     # Bind the real Annotated form; this module's deferred annotations would
     # otherwise store it as a string.
-    _misused.__annotations__["executor"] = Annotated[GraphQLExecutor, Inject()]
+    _misused.__annotations__["executor"] = Annotated[GraphQLTransportService, Inject()]
 
     with frame_scope(_misused, {}) as frame, pytest.raises(TypeError) as excinfo:
         await frame.resolve("executor")
@@ -494,9 +485,9 @@ async def test_override_on_one_server_is_invisible_to_another() -> None:
     second_stub = _RecordingExecutor()
 
     first = Container()
-    first.override(GraphQLExecutor, first_stub)
+    first.override(GraphQLTransportService, first_stub)
     second = Container()
-    second.override(GraphQLExecutor, second_stub)
+    second.override(GraphQLTransportService, second_stub)
 
     async with Client(create_server(container=first)) as client:
         await client.call_tool("query_open_targets_graphql", {"query_string": _META_QUERY})
@@ -508,12 +499,15 @@ async def test_override_on_one_server_is_invisible_to_another() -> None:
     assert second_stub.queries == [_META_QUERY]
 
 
-async def test_servers_never_cross_share_sessions(cassette: list[dict]) -> None:
+async def test_servers_never_cross_share_sessions(
+    cassette: list[dict],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Two servers with different cassette sessions never cross-share them.
 
-    Each container materializes its own session binding, so each server's
-    query replays only its own cassette; the mirrored call on the first
-    server fails because its cassette lacks the target record.
+    Each server's transport opens its own session, so each query replays only
+    its own cassette; the mirrored call on the first server fails because its
+    cassette lacks the target record.
     """
     meta_records = [record for record in cassette if "meta" in record["request"]["query"]]
     target_records = [
@@ -521,11 +515,15 @@ async def test_servers_never_cross_share_sessions(cassette: list[dict]) -> None:
         for record in cassette
         if record["request"]["variables"] in ({"ensemblId": "ENSG00000139618"}, {"ensemblId": "ENSG00000141510"})
     ]
+    sessions = iter([CassetteSession(meta_records), CassetteSession(target_records)])
+
+    async def fake_connect() -> CassetteSession:
+        return next(sessions)
+
+    monkeypatch.setattr(gql_module, "_connect_graphql_session", fake_connect)
 
     first = Container()
-    first.override(AsyncClientSession, CassetteSession(meta_records))
     second = Container()
-    second.override(AsyncClientSession, CassetteSession(target_records))
 
     async with Client(create_server(container=first)) as client:
         result = await client.call_tool("query_open_targets_graphql", {"query_string": _META_QUERY})

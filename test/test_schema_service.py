@@ -1,5 +1,5 @@
 # ruff: noqa: INP001
-"""Tests for the SchemaService and its container wiring."""
+"""Tests for the GraphQLSchemaService and its container wiring."""
 
 from __future__ import annotations
 
@@ -10,23 +10,37 @@ from graphql import GraphQLSchema, build_schema
 
 from open_targets_platform_mcp.create_server import create_server
 from open_targets_platform_mcp.di import Container
-from open_targets_platform_mcp.services.graphql import SchemaService
+from open_targets_platform_mcp.model.query_result import QueryResult
+from open_targets_platform_mcp.services.graphql import GraphQLSchemaService, GraphQLTransportService
 
 _TINY_SDL = "type Tiny { name: String }"
+_NO_QUERIES = "schema tests never execute queries"
 
 
-async def test_lifespan_registers_schema_and_service_and_defers_materialization(
+class _StubTransport:
+    """Transport double: serves a fixed schema, runs no queries."""
+
+    def __init__(self, schema: GraphQLSchema) -> None:
+        self._schema = schema
+
+    async def execute(self, *_args: object, **_kwargs: object) -> QueryResult:
+        raise AssertionError(_NO_QUERIES)
+
+    async def schema(self) -> GraphQLSchema:
+        return self._schema
+
+
+async def test_lifespan_registers_the_service_and_defers_materialization(
     mock_schema_resource: GraphQLSchema | None,
     di_container: Container,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The server lifespan registers the schema and service bindings.
+    """The server lifespan registers the service and resolves nothing at boot.
 
-    Entering the client only binds the keys: no key resolves at boot, so
-    nothing is fetched or constructed until the first use. With the mocked
-    schema override both keys then serve the fixture schema instance; in
-    live mode resolving them would reach the network, so boot laziness is
-    the whole assertion there.
+    Entering the client only binds the keys: no key resolves at boot, so the
+    schema is not fetched until the first tool call. With the mocked
+    transport the resolve still composes nothing; in live mode it would
+    reach the network, so boot laziness is the whole assertion there.
     """
     c = di_container
     resolved_keys: list[type[object]] = []
@@ -43,16 +57,13 @@ async def test_lifespan_registers_schema_and_service_and_defers_materialization(
         assert resolved_keys == []
 
         if mock_schema_resource is not None:
-            schema = await c.resolve(GraphQLSchema)
-            assert schema is mock_schema_resource
-
-            service = await c.resolve(SchemaService)
-            assert isinstance(service, SchemaService)
-            assert service._schema is mock_schema_resource
+            service = await c.resolve(GraphQLSchemaService)
+            assert isinstance(service, GraphQLSchemaService)
+            assert service._schema is None
 
 
 async def test_servers_never_cross_share_schemas(graphql_schema: GraphQLSchema) -> None:
-    """Two servers with different schema overrides never share schemas.
+    """Two servers with different schemas never share them.
 
     Each container materializes its own service around its own schema
     instance, so the type that exists only in the first server's schema is
@@ -61,9 +72,9 @@ async def test_servers_never_cross_share_schemas(graphql_schema: GraphQLSchema) 
     tiny_schema = build_schema(_TINY_SDL)
 
     first = Container()
-    first.override(GraphQLSchema, graphql_schema)
+    first.override(GraphQLTransportService, _StubTransport(graphql_schema))
     second = Container()
-    second.override(GraphQLSchema, tiny_schema)
+    second.override(GraphQLTransportService, _StubTransport(tiny_schema))
 
     async with Client(create_server(container=first)) as client:
         result = await client.call_tool("get_type_dependencies", {"type_names": ["Target"]})
@@ -73,8 +84,8 @@ async def test_servers_never_cross_share_schemas(graphql_schema: GraphQLSchema) 
         with pytest.raises(ToolError):
             await client.call_tool("get_type_dependencies", {"type_names": ["Target"]})
 
-    first_service = await first.resolve(SchemaService)
-    second_service = await second.resolve(SchemaService)
+    first_service = await first.resolve(GraphQLSchemaService)
+    second_service = await second.resolve(GraphQLSchemaService)
 
     assert first_service is not second_service
     assert first_service._schema is graphql_schema
@@ -84,12 +95,11 @@ async def test_servers_never_cross_share_schemas(graphql_schema: GraphQLSchema) 
 async def test_repeated_schema_tool_calls_share_one_service_and_schema(graphql_schema: GraphQLSchema) -> None:
     """N schema-tool calls see one consistent schema from one service.
 
-    The container materializes the service once and the schema binding hands
-    out the same instance every time, so every later resolve and every tool
-    call reuses both.
+    The container hands out one service instance, so every later resolve and
+    every tool call reuses the schema that service was built with.
     """
     c = Container()
-    c.override(GraphQLSchema, graphql_schema)
+    c.override(GraphQLTransportService, _StubTransport(graphql_schema))
 
     async with Client(create_server(container=c)) as client:
         for _ in range(3):
@@ -98,8 +108,8 @@ async def test_repeated_schema_tool_calls_share_one_service_and_schema(graphql_s
                 {"categories": ["clinical-genetics"]},
             )
             assert not result.is_error
-        first = await c.resolve(SchemaService)
-        second = await c.resolve(SchemaService)
+        first = await c.resolve(GraphQLSchemaService)
+        second = await c.resolve(GraphQLSchemaService)
 
     assert first is second
     assert first._schema is graphql_schema
@@ -113,7 +123,7 @@ async def test_tool_calls_observe_identical_composed_artifacts(graphql_schema: G
     same instance rather than recomposing it.
     """
     c = Container()
-    c.override(GraphQLSchema, graphql_schema)
+    c.override(GraphQLTransportService, _StubTransport(graphql_schema))
 
     calls = [
         ("get_open_targets_graphql_schema", {"categories": ["clinical-genetics"]}),
@@ -124,12 +134,12 @@ async def test_tool_calls_observe_identical_composed_artifacts(graphql_schema: G
         for tool_name, arguments in calls:
             result = await client.call_tool(tool_name, arguments)
             assert not result.is_error
-        service = await c.resolve(SchemaService)
+        service = await c.resolve(GraphQLSchemaService)
         graph = service._graph
 
         for tool_name, arguments in calls:
             result = await client.call_tool(tool_name, arguments)
             assert not result.is_error
 
-    assert (await c.resolve(SchemaService)) is service
+    assert (await c.resolve(GraphQLSchemaService)) is service
     assert service._graph is graph

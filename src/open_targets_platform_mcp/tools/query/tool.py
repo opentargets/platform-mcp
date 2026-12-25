@@ -7,7 +7,7 @@ from fastmcp.tools import tool
 
 from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.query_result import QueryResult
-from open_targets_platform_mcp.services.graphql import GraphQLExecutor
+from open_targets_platform_mcp.services.graphql import GraphQLTransportService
 from open_targets_platform_mcp.tools.render import build_description, without_parameter
 
 _DESCRIPTIONS = resources.files("open_targets_platform_mcp.tools.query")
@@ -29,7 +29,7 @@ async def query_open_targets_graphql(
         'for example: `// empty`, `// []`, `// {}`, `// ""`, or any other sensible default.',
     ] = None,
     *,
-    executor: GraphQLExecutor = Inject(),
+    executor: GraphQLTransportService = Inject(),
 ) -> Annotated[
     QueryResult,
     "GraphQL response with data field containing targets, diseases, drugs, variants, studies or error message.",

@@ -199,14 +199,17 @@ class TestCategoriesIntegrity:
         # expansion can't be queried without falling back to
         # get_type_dependencies, e.g. when a schema release adds new types
         # that categories.json doesn't seed.
-        from open_targets_platform_mcp.services.graphql.domain.categories import expand_types, load_categories
-        from open_targets_platform_mcp.services.graphql.domain.type_graph import build_type_graph
+        from open_targets_platform_mcp.services.graphql.schema_service import (
+            _build_type_graph,
+            _expand_types,
+            _load_categories,
+        )
         from open_targets_platform_mcp.settings import settings
 
-        graph = build_type_graph(graphql_schema)
+        graph = _build_type_graph(graphql_schema)
         max_depth = None if settings.subschema_depth == "exhaustive" else settings.subschema_depth
         defined = set().union(
-            *(expand_types(category, graph, max_depth) for category in load_categories().values()),
+            *(_expand_types(category, graph, max_depth) for category in _load_categories().values()),
         )
         schema_types = {
             name

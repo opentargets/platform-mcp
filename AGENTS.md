@@ -33,6 +33,9 @@ Guidance for AI coding agents working in this repository.
 ## Layering — tools and services
 
 - Tools depend only on a service's public surface; services never import `tools`.
-- A service keeps its tool-facing modules at the package root and its internals in subpackages beneath; a tool package is one `tool.py` plus its assets, with shared helpers at the tools root.
-- Only the composition root (which owns the DI bindings and the explicit tool inventory) and unit tests may deep-import service internals.
+- A service may depend on another service in its concept, in one direction (schema -> transport).
+- A service is one module inside its concept package (`services/<concept>/<name>_service.py`); code with a single consumer stays private to its module, anything with a second consumer becomes a service module of its own. A tool package is one `tool.py` plus its assets, and shared helpers live at the tools root.
+- Production code reaches a service only through its package surface; only unit tests may import a service module's internals.
+- The composition root imports a service or middleware tier by its package and never reaches a module inside it; tool components it imports one module at a time.
+- The composition root owns the DI bindings; a tier's surface exposes the names those bindings need.
 - `test/*_layering.py` enforces the allowed import sets.

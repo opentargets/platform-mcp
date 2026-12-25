@@ -5,13 +5,21 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from gql.client import AsyncClientSession
 from graphql import GraphQLSchema, build_schema
 
 from open_targets_platform_mcp.di import Container
+from open_targets_platform_mcp.services.graphql.transport_service import (
+    GraphQLTransportService,
+    _execute_graphql_query,
+)
+
+if TYPE_CHECKING:
+    from gql.client import AsyncClientSession
+
+    from open_targets_platform_mcp.model.query_result import QueryResult
 
 # ---------------------------------------------------------------------------
 # --live flag
@@ -129,18 +137,39 @@ def di_container() -> Container:
 
 
 @pytest.fixture
-def mock_gql_session(live, cassette, di_container: Container):
-    """Override the container's session binding with a cassette-backed session.
+def mock_gql_session(live, cassette):
+    """Return a cassette-backed session, or None in live mode.
 
-    When --live is passed the override is skipped and the real session is used.
+    When --live is passed the real session is used.
     """
     if live:
         yield None
         return
 
-    session = CassetteSession(cassette)
-    di_container.override(AsyncClientSession, session)
-    yield session
+    yield CassetteSession(cassette)
+
+
+class FixtureGraphQLTransportService:
+    """Transport service backed by the cassette session and a captured schema.
+
+    Queries run over the cassette; the schema is the captured SDL, so the
+    suite never fetches one.
+    """
+
+    def __init__(self, session: AsyncClientSession, schema: GraphQLSchema) -> None:
+        self._session = session
+        self._captured = schema
+
+    async def execute(
+        self,
+        query_string: str,
+        variables: dict[str, object] | None = None,
+        jq_filter: str | None = None,
+    ) -> QueryResult:
+        return await _execute_graphql_query(query_string, variables, jq_filter=jq_filter, session=self._session)
+
+    async def schema(self) -> GraphQLSchema:
+        return self._captured
 
 
 @pytest.fixture
@@ -148,19 +177,20 @@ def mock_schema_resource(
     live,
     graphql_schema: GraphQLSchema,
     di_container: Container,
+    mock_gql_session,
 ) -> GraphQLSchema | None:
-    """Override the container's schema binding with the captured schema.
+    """Override the transport service with one serving the captured schema.
 
-    The service computes its type graph and categories through the real
-    factories on first access; the override only supplies the schema
-    resource itself.
-    When --live is passed the override is skipped so the production factory
+    The schema is not a container key: the schema service asks the transport
+    for it. The override replaces the transport with a cassette-backed one
+    holding the captured SDL, so nothing is fetched.
+    When --live is passed the override is skipped so the production binding
     fetches from the real API on first use.
     """
     if live:
         return None
 
-    di_container.override(GraphQLSchema, graphql_schema)
+    di_container.override(GraphQLTransportService, FixtureGraphQLTransportService(mock_gql_session, graphql_schema))
     return graphql_schema
 
 

@@ -10,7 +10,7 @@ from pydantic import Field
 from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.query_result import QueryResultStatus
 from open_targets_platform_mcp.model.search_entities_result import SearchEntitiesFoundEntity
-from open_targets_platform_mcp.services.graphql import GraphQLExecutor
+from open_targets_platform_mcp.services.graphql import GraphQLTransportService
 from open_targets_platform_mcp.tools.batch import run_batch_query
 from open_targets_platform_mcp.tools.render import build_description
 
@@ -40,7 +40,7 @@ async def search_entities(
         ),
     ],
     *,
-    executor: GraphQLExecutor = Inject(),
+    executor: GraphQLTransportService = Inject(),
 ) -> Annotated[
     dict[str, list[SearchEntitiesFoundEntity]],
     "Top 3 hits for each query string, with entity ID and type.",

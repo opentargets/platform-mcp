@@ -10,7 +10,7 @@ from open_targets_platform_mcp.model.query_result import (
     BatchQueryStatusCounts,
     QueryResultStatus,
 )
-from open_targets_platform_mcp.services.graphql import GraphQLExecutor
+from open_targets_platform_mcp.services.graphql import GraphQLTransportService
 
 
 async def _run_one(
@@ -21,7 +21,7 @@ async def _run_one(
     jq_filter: str | None,
     semaphore: asyncio.Semaphore,
     *,
-    executor: GraphQLExecutor,
+    executor: GraphQLTransportService,
 ) -> BatchQueryResultItem:
     """Run the query for one variable set and key the result by *key_field*."""
     async with semaphore:
@@ -39,7 +39,7 @@ async def run_batch_query(
     key_field: str,
     jq_filter: str | None = None,
     *,
-    executor: GraphQLExecutor,
+    executor: GraphQLTransportService,
 ) -> BatchQueryResult:
     """Execute the query once per variable set and summarize the outcomes."""
     for idx, variables in enumerate(variables_list):

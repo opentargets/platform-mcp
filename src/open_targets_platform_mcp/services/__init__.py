@@ -1,1 +1,1 @@
-"""Domain services backing the MCP tools."""
+"""Services backing the MCP tools, one concept package each."""
