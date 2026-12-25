@@ -1,5 +1,6 @@
 """DI mechanism: a small key-value container and an async provider marker."""
 
+import asyncio
 import inspect
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
@@ -20,9 +21,12 @@ class Container:
     Bindings hold instances, factory classes, or async factory functions.
     An instance binding returns the same implementation on every resolve;
     a factory binding is materialized on the first successful resolve and
-    the resource is shared by every later resolve. A failed materialization
-    is not cached, so the next resolve retries. Inject()-marked parameters
-    resolve recursively from the container.
+    the resource is shared by every later resolve, including concurrent ones:
+    each key has a lock, so two tasks that race to resolve it call the
+    factory once. A failed materialization is not cached, so the next resolve
+    retries. A factory class resolves its Inject()-marked parameters
+    recursively from the container; an async factory function takes no
+    arguments.
     """
 
     def __init__(self) -> None:
@@ -30,6 +34,7 @@ class Container:
         self._defaults: dict[type[object], object] = {}
         self._overrides: dict[type[object], object] = {}
         self._materialized: dict[type[object], object] = {}
+        self._locks: dict[type[object], asyncio.Lock] = {}
         self._building: ContextVar[tuple[type[object], ...]] = ContextVar("container_building", default=())
 
     def bind_default(
@@ -73,35 +78,42 @@ class Container:
     async def _materialize(self, key: type[object], factory: object) -> object:
         """Return a factory binding's materialization, creating it if absent.
 
-        A factory class is constructed with its Inject()-marked parameters
-        resolved from this container; an async factory function is awaited.
-        The first successful materialization is cached; a failure caches
-        nothing, so the next resolve retries.
+        The check runs twice: once to answer from the cache without taking the
+        lock, and again under the key's lock, so a task that lost the race
+        reads the instance the winner cached instead of calling the factory
+        again. A factory class is constructed with its Inject()-marked
+        parameters resolved from this container; an async factory function is
+        called with no arguments. A failure caches nothing, so the next resolve
+        retries.
         """
         if key in self._materialized:
             return self._materialized[key]
-        if isinstance(factory, type):
-            materialized = await self._construct(factory)
-        else:
-            materialized = await cast("Callable[[], Awaitable[object]]", factory)()
-        self._materialized[key] = materialized
-        return materialized
+        chain = self._building.get()
+        if key in chain:
+            raise _cycle_error(key, chain)
+        async with self._locks.setdefault(key, asyncio.Lock()):
+            if key in self._materialized:
+                return self._materialized[key]
+            if isinstance(factory, type):
+                materialized = await self._construct(key, factory)
+            else:
+                materialized = await cast("Callable[[], Awaitable[object]]", factory)()
+            self._materialized[key] = materialized
+            return materialized
 
-    async def _construct(self, cls: type[object]) -> object:
+    async def _construct(self, key: type[object], cls: type[object]) -> object:
         """Build an instance of a factory class, injecting marked parameters.
 
         Each parameter whose default is an Inject() marker is resolved from
         this container using the parameter's plain type annotation;
         parameters without the marker pass through untouched. The chain of
-        classes under construction lives in a task-local context, so
-        concurrent resolutions never observe each other's chains.
+        keys under construction lives in a task-local context, so concurrent
+        resolutions never observe each other's chains.
         """
         chain = self._building.get()
-        if cls in chain:
-            names = " -> ".join([*(kind.__name__ for kind in chain), cls.__name__])
-            msg = f"Circular dependency while constructing {names}"
-            raise TypeError(msg)
-        token = self._building.set((*chain, cls))
+        if key in chain:
+            raise _cycle_error(key, chain)
+        token = self._building.set((*chain, key))
         try:
             kwargs: dict[str, object] = {}
             for name, parameter in inspect.signature(cls.__init__).parameters.items():
@@ -119,6 +131,12 @@ class Container:
             return cls(**kwargs)
         finally:
             self._building.reset(token)
+
+
+def _cycle_error(key: type[object], chain: tuple[type[object], ...]) -> TypeError:
+    """Return the error naming a dependency chain that closes on *key*."""
+    names = " -> ".join([*(kind.__name__ for kind in chain), key.__name__])
+    return TypeError(f"Circular dependency while constructing {names}")
 
 
 def _container_from_context(ctx: Context) -> Container:
@@ -204,7 +222,7 @@ def Inject() -> _T:  # noqa: N802
     """Declare a container-resolved dependency for the annotated parameter.
 
     The static return type adopts the parameter's annotation (bidirectional
-    inference), so `executor: GraphQLTransportService = Inject()` type-checks with
-    the real type; at runtime the marker resolves the container binding.
+    inference), so `executor: GraphQLTransportService = Inject()` type-checks
+    as the real type; at runtime the marker resolves the container binding.
     """
     return cast("_T", _InjectMarker())

@@ -5,6 +5,7 @@ Platform API. The service opens its own session and fetches its own schema,
 each once, the first time it is needed.
 """
 
+import asyncio
 from typing import Protocol, cast
 
 import jq
@@ -48,7 +49,9 @@ class GraphQLSessionTransportService:
         """Hold the settings the session and schema fetch need."""
         self._settings = settings
         self._session: AsyncClientSession | None = None
+        self._session_lock = asyncio.Lock()
         self._schema: GraphQLSchema | None = None
+        self._schema_lock = asyncio.Lock()
 
     async def execute(
         self,
@@ -61,16 +64,34 @@ class GraphQLSessionTransportService:
         return await _execute_graphql_query(query_string, variables, jq_filter=jq_filter, session=session)
 
     async def _connected(self) -> AsyncClientSession:
-        """Return the session, connecting it on first use."""
-        if self._session is None:
-            self._session = await _connect_graphql_session(self._settings)
-        return self._session
+        """Return the session, connecting it once however many callers ask.
+
+        The lock makes the first connection the only connection: a caller
+        that arrives while it runs waits and then reads the cached session.
+        """
+        session = self._session
+        if session is None:
+            async with self._session_lock:
+                session = self._session
+                if session is None:
+                    session = await _connect_graphql_session(self._settings)
+                    self._session = session
+        return session
 
     async def schema(self) -> GraphQLSchema:
-        """Return the schema, fetching it the first time it is asked for."""
-        if self._schema is None:
-            self._schema = await _fetch_graphql_schema(self._settings)
-        return self._schema
+        """Return the schema, fetching it once however many callers ask.
+
+        The lock makes the first fetch the only fetch: a caller that arrives
+        while it runs waits and then reads the cached schema.
+        """
+        schema = self._schema
+        if schema is None:
+            async with self._schema_lock:
+                schema = self._schema
+                if schema is None:
+                    schema = await _fetch_graphql_schema(self._settings)
+                    self._schema = schema
+        return schema
 
 
 async def _connect_graphql_session(settings: Settings) -> AsyncClientSession:

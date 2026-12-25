@@ -1,11 +1,12 @@
 """The schema service: type graph, category seeds, rendering, and refusals.
 
 Everything here answers one question — what does this schema contain — so the
-service owns the derivations it answers with. The schema itself arrives as a
-container binding, which keeps boot network-free and makes the derivations
-testable against a hand-built schema.
+service owns the derivations it answers with. The schema itself comes from the
+transport service on first use, which keeps boot network-free and lets the
+derivations be tested against a hand-built schema.
 """
 
+import asyncio
 import json
 from copy import copy
 from dataclasses import dataclass
@@ -319,8 +320,8 @@ class GraphQLSchemaService:
         self._transport = transport
         self._categories: dict[str, _Category] = _load_categories()
         self._max_depth = None if settings.subschema_depth == "exhaustive" else settings.subschema_depth
-        self._schema: GraphQLSchema | None = None
-        self._graph: _TypeGraph | None = None
+        self._artifacts: tuple[GraphQLSchema, _TypeGraph] | None = None
+        self._compose_lock = asyncio.Lock()
 
     # Hack: the schema tool needs categories before the  # noqa: FIX004
     # server is wired and the container is ready, so no service instance
@@ -333,11 +334,21 @@ class GraphQLSchemaService:
         return [(name, categories[name].description) for name in sorted(categories)]
 
     async def _composed(self) -> tuple[GraphQLSchema, _TypeGraph]:
-        """Return the schema and its type graph, composing them once."""
-        if self._schema is None or self._graph is None:
-            self._schema = await self._transport.schema()
-            self._graph = _build_type_graph(self._schema)
-        return self._schema, self._graph
+        """Return the schema and its type graph, composing them once.
+
+        The lock makes the first composition the only composition: a caller
+        that arrives while the schema is being fetched waits and then reads
+        the cached pair.
+        """
+        artifacts = self._artifacts
+        if artifacts is None:
+            async with self._compose_lock:
+                artifacts = self._artifacts
+                if artifacts is None:
+                    schema = await self._transport.schema()
+                    artifacts = (schema, _build_type_graph(schema))
+                    self._artifacts = artifacts
+        return artifacts
 
     async def schema_document(self, categories: list[str]) -> str:
         """Return the SDL document for the requested categories plus the guide.

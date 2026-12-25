@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Annotated
 
@@ -295,6 +296,35 @@ async def test_materialized_executor_is_shared_across_resolves(
         assert first is second
 
 
+async def test_concurrent_resolves_materialize_the_key_once() -> None:
+    """Two tasks racing to resolve one key call its factory once.
+
+    Both tasks receive the same instance: the task that loses the race reads
+    what the winner cached instead of materializing a second one.
+    """
+    fresh = Container()
+    release = asyncio.Event()
+    calls = 0
+
+    async def slow_widget() -> _Widget:
+        nonlocal calls
+        calls += 1
+        await release.wait()
+        return _Widget(_StubSource())
+
+    fresh.bind_default(_Widget, slow_widget)
+    first = asyncio.create_task(fresh.resolve(_Widget))
+    second = asyncio.create_task(fresh.resolve(_Widget))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    release.set()
+
+    a, b = await asyncio.gather(first, second)
+
+    assert calls == 1
+    assert a is b
+
+
 # ---------------------------------------------------------------------------
 # Wire schema exclusion
 # ---------------------------------------------------------------------------
@@ -440,9 +470,9 @@ echo_query.__annotations__["executor"] = GraphQLTransportService
 async def test_default_form_marker_resolves_the_annotated_type() -> None:
     """A default-form Inject() resolves the binding of the annotated type.
 
-    A throwaway tool declares `executor: GraphQLTransportService = Inject()`; calling
-    it through an in-process client drives the real resolution path, and the
-    container override must reach the stub.
+    A throwaway tool declares `executor: GraphQLTransportService = Inject()`.
+    Calling it through an in-process client drives the real resolution path,
+    and the container override must reach the stub.
     """
     stub = _RecordingExecutor()
     c = Container()

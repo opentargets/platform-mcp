@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 import pytest
@@ -135,6 +136,43 @@ async def test_each_container_serves_its_own_settings(graphql_schema: GraphQLSch
     )
 
     assert shallow_types < deep_types
+
+
+async def test_concurrent_calls_compose_the_graph_once(graphql_schema: GraphQLSchema) -> None:
+    """Two calls that overlap compose the schema and graph once.
+
+    The second caller waits for the first composition, then reads the cached
+    pair instead of fetching and building its own.
+    """
+    release = asyncio.Event()
+    calls = 0
+
+    class BlockingTransport:
+        """Transport double whose schema call blocks until released."""
+
+        async def execute(self, *_args: object, **_kwargs: object) -> QueryResult:
+            raise AssertionError(_NO_QUERIES)
+
+        async def schema(self) -> GraphQLSchema:
+            nonlocal calls
+            calls += 1
+            await release.wait()
+            return graphql_schema
+
+    service = GraphQLSchemaService(
+        transport=BlockingTransport(),
+        settings=Settings(subschema_depth=_SHALLOW_DEPTH),
+    )
+    first = asyncio.create_task(service.schema_document([_CATEGORY]))
+    second = asyncio.create_task(service.schema_document([_CATEGORY]))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    release.set()
+
+    documents = await asyncio.gather(first, second)
+
+    assert calls == 1
+    assert documents[0] == documents[1]
 
 
 async def test_lifespan_binds_the_settings_it_was_built_from(di_container: Container) -> None:
