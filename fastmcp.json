@@ -1,0 +1,24 @@
+{
+  "$schema": "https://gofastmcp.com/public/schemas/fastmcp.json/v1.json",
+  "source": {
+    "path": "src/open_targets_platform_mcp/create_server.py",
+    "entrypoint": "create_server"
+  },
+  "deployment": {
+    "cwd": ".",
+    "transport": "http",
+    "host": "0.0.0.0",
+    "port": 8000,
+    "env": {
+      "OTP_MCP_API_ENDPOINT": "https://api.2612.platform.opentargets.org/graphql",
+      "OTP_MCP_API_CALL_TIMEOUT": "30",
+      "OTP_MCP_STATELESS_HTTP": "true",
+      "OTP_MCP_RATE_LIMITING_ENABLED": "false",
+      "OTP_MCP_RATE_LIMITING_MAX_REQUESTS_PER_SECOND": "3",
+      "OTP_MCP_RATE_LIMITING_BURST_CAPACITY": "100",
+      "OTP_MCP_DETAILED_TIMING_ENABLED": "false",
+      "OTP_MCP_JQ_ENABLED": "false",
+      "OTP_MCP_SUBSCHEMA_DEPTH": "1"
+    }
+  }
+}

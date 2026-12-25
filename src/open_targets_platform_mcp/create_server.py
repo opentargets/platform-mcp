@@ -22,7 +22,7 @@ from open_targets_platform_mcp.services.graphql import (
     GraphQLSessionTransportService,
     GraphQLTransportService,
 )
-from open_targets_platform_mcp.settings import Settings, settings
+from open_targets_platform_mcp.settings import Settings
 from open_targets_platform_mcp.tools.batch_query.tool import NO_JQ_TRANSFORM as BATCH_NO_JQ_TRANSFORM
 from open_targets_platform_mcp.tools.batch_query.tool import batch_query_open_targets_graphql
 from open_targets_platform_mcp.tools.query.tool import NO_JQ_TRANSFORM as QUERY_NO_JQ_TRANSFORM
@@ -32,12 +32,14 @@ from open_targets_platform_mcp.tools.search_entities.tool import search_entities
 from open_targets_platform_mcp.tools.type_dependencies.tool import get_type_dependencies
 
 
-def _build_server_lifespan(container: Container | None) -> Lifespan:
+def _build_server_lifespan(container: Container | None, settings: Settings) -> Lifespan:
     """Build the lifespan that publishes a container to the served requests.
 
     Args:
         container: Container to publish; when None, the lifespan creates a
             fresh container for its server.
+        settings: Settings this server was built from, bound for the
+            services that read it.
     """
 
     @lifespan
@@ -73,7 +75,7 @@ def _build_nojq_transform() -> ToolTransform:
     )
 
 
-def create_server(container: Container | None = None) -> FastMCP:
+def create_server(container: Container | None = None, settings: Settings | None = None) -> FastMCP:
     """Set up the MCP server with its registered tools.
 
     Tool components are imported from their modules and registered through a
@@ -87,10 +89,13 @@ def create_server(container: Container | None = None) -> FastMCP:
             server carries its own container; pass one to control the
             bindings a served app resolves. When omitted, the lifespan
             creates a fresh container for this server.
+        settings: Settings for this server. When omitted, it is read
+            from the environment that `fastmcp.json` declares.
 
     Returns:
         FastMCP: Configured MCP server instance with all tools registered
     """
+    settings = settings if settings is not None else Settings.from_env()
     favicon_bytes = resources.files("open_targets_platform_mcp.static").joinpath("favicon.png").read_bytes()
     data_uri = f"data:image/png;base64,{base64.b64encode(favicon_bytes).decode('utf-8')}"
 
@@ -101,6 +106,10 @@ def create_server(container: Container | None = None) -> FastMCP:
     # Read when FastMCP() is constructed, so it must be set before that.
     fastmcp.settings.enable_subscriptions_listen = False
 
+    # fastmcp.json has no field for statelessness, so the
+    # HTTP transport reads it from the runtime settings at run time instead.
+    fastmcp.settings.stateless_http = settings.stateless_http
+
     transforms: Sequence[ToolTransform] = []
     if not settings.jq_enabled:
         transforms.append(_build_nojq_transform())
@@ -110,7 +119,7 @@ def create_server(container: Container | None = None) -> FastMCP:
         version=__version__,
         icons=[Icon(src=data_uri, mime_type="image/png")],
         mask_error_details=True,
-        lifespan=_build_server_lifespan(container),
+        lifespan=_build_server_lifespan(container, settings),
         transforms=transforms,
         providers=[_build_tool_provider()],
     )

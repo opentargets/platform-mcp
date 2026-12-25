@@ -38,4 +38,5 @@ Guidance for AI coding agents working in this repository.
 - Production code reaches a service only through its package surface; only unit tests may import a service module's internals.
 - The composition root imports a service or middleware tier by its package and never reaches a module inside it; tool components it imports one module at a time.
 - The composition root owns the DI bindings; a tier's surface exposes the names those bindings need.
+- Business settings are the `OTP_MCP_*` variables `fastmcp.json` declares in `deployment.env`; the composition root validates them and the services receive the settings they read.
 - `test/*_layering.py` enforces the allowed import sets.

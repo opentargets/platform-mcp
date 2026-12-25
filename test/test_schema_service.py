@@ -12,7 +12,7 @@ from open_targets_platform_mcp.create_server import create_server
 from open_targets_platform_mcp.di import Container
 from open_targets_platform_mcp.model.query_result import QueryResult
 from open_targets_platform_mcp.services.graphql import GraphQLSchemaService, GraphQLTransportService
-from open_targets_platform_mcp.settings import Settings, settings
+from open_targets_platform_mcp.settings import Settings
 
 _TINY_SDL = "type Tiny { name: String }"
 _SHALLOW_DEPTH = 1
@@ -56,7 +56,7 @@ async def test_lifespan_registers_the_service_and_defers_materialization(
 
     monkeypatch.setattr(c, "resolve", recording_resolve)
 
-    async with Client(create_server(container=c)):
+    async with Client(create_server(container=c, settings=Settings())):
         assert resolved_keys == []
 
         if mock_schema_resource is not None:
@@ -79,11 +79,11 @@ async def test_servers_never_cross_share_schemas(graphql_schema: GraphQLSchema) 
     second = Container()
     second.override(GraphQLTransportService, _StubTransport(tiny_schema))
 
-    async with Client(create_server(container=first)) as client:
+    async with Client(create_server(container=first, settings=Settings())) as client:
         result = await client.call_tool("get_type_dependencies", {"type_names": ["Target"]})
         assert not result.is_error
 
-    async with Client(create_server(container=second)) as client:
+    async with Client(create_server(container=second, settings=Settings())) as client:
         with pytest.raises(ToolError):
             await client.call_tool("get_type_dependencies", {"type_names": ["Target"]})
 
@@ -118,13 +118,15 @@ async def test_each_container_serves_its_own_settings(graphql_schema: GraphQLSch
 async def test_lifespan_binds_the_settings_it_was_built_from(di_container: Container) -> None:
     """The composition root binds the settings the server was built from.
 
-    Services resolve the settings object instead of reaching for the
-    module-level instance themselves.
+    Services resolve the settings record the server received, so every
+    service in one server reads the same settings.
     """
-    async with Client(create_server(container=di_container)):
+    settings = Settings(subschema_depth=_DEEP_DEPTH)
+
+    async with Client(create_server(container=di_container, settings=settings)):
         bound = await di_container.resolve(Settings)
 
-    assert bound is settings
+    assert bound == settings
 
 
 async def test_repeated_schema_tool_calls_share_one_service_and_schema(graphql_schema: GraphQLSchema) -> None:
@@ -136,7 +138,7 @@ async def test_repeated_schema_tool_calls_share_one_service_and_schema(graphql_s
     c = Container()
     c.override(GraphQLTransportService, _StubTransport(graphql_schema))
 
-    async with Client(create_server(container=c)) as client:
+    async with Client(create_server(container=c, settings=Settings())) as client:
         for _ in range(3):
             result = await client.call_tool(
                 "get_open_targets_graphql_schema",
@@ -165,7 +167,7 @@ async def test_tool_calls_observe_identical_composed_artifacts(graphql_schema: G
         ("get_type_dependencies", {"type_names": ["Target"]}),
     ]
 
-    async with Client(create_server(container=c)) as client:
+    async with Client(create_server(container=c, settings=Settings())) as client:
         for tool_name, arguments in calls:
             result = await client.call_tool(tool_name, arguments)
             assert not result.is_error

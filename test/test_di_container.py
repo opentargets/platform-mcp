@@ -272,7 +272,7 @@ async def test_lifespan_binds_the_transport_service(
     session on the first query, not when the container constructs it.
     """
     c = di_container
-    async with Client(create_server(container=c)):
+    async with Client(create_server(container=c, settings=Settings())):
         transport = await c.resolve(GraphQLTransportService)
 
         assert isinstance(transport, GraphQLSessionTransportService)
@@ -287,7 +287,7 @@ async def test_materialized_executor_is_shared_across_resolves(
     resolve shares one transport service.
     """
     c = di_container
-    async with Client(create_server(container=c)):
+    async with Client(create_server(container=c, settings=Settings())):
         first = await c.resolve(GraphQLTransportService)
         second = await c.resolve(GraphQLTransportService)
 
@@ -363,7 +363,7 @@ async def test_one_connect_shared_across_calls(
 
     monkeypatch.setattr(server_container, "resolve", counting_resolve)
 
-    async with Client(create_server(container=server_container)) as client:
+    async with Client(create_server(container=server_container, settings=Settings())) as client:
         await client.call_tool("query_open_targets_graphql", {"query_string": _META_QUERY})
         await client.call_tool("query_open_targets_graphql", {"query_string": _META_QUERY})
         await client.call_tool(
@@ -448,7 +448,7 @@ async def test_default_form_marker_resolves_the_annotated_type() -> None:
     c = Container()
     c.override(GraphQLTransportService, stub)
 
-    mcp = create_server(container=c)
+    mcp = create_server(container=c, settings=Settings())
     mcp.tool(echo_query)
 
     async with Client(mcp) as client:
@@ -501,10 +501,10 @@ async def test_override_on_one_server_is_invisible_to_another() -> None:
     second = Container()
     second.override(GraphQLTransportService, second_stub)
 
-    async with Client(create_server(container=first)) as client:
+    async with Client(create_server(container=first, settings=Settings())) as client:
         await client.call_tool("query_open_targets_graphql", {"query_string": _META_QUERY})
 
-    async with Client(create_server(container=second)) as client:
+    async with Client(create_server(container=second, settings=Settings())) as client:
         await client.call_tool("query_open_targets_graphql", {"query_string": _META_QUERY})
 
     assert first_stub.queries == [_META_QUERY]
@@ -537,7 +537,7 @@ async def test_servers_never_cross_share_sessions(
     first = Container()
     second = Container()
 
-    async with Client(create_server(container=first)) as client:
+    async with Client(create_server(container=first, settings=Settings())) as client:
         result = await client.call_tool("query_open_targets_graphql", {"query_string": _META_QUERY})
         assert json.loads(result.content[0].text)["status"] == "success"
 
@@ -547,7 +547,7 @@ async def test_servers_never_cross_share_sessions(
         )
         assert json.loads(mirrored.content[0].text)["status"] == "error"
 
-    async with Client(create_server(container=second)) as client:
+    async with Client(create_server(container=second, settings=Settings())) as client:
         result = await client.call_tool(
             "query_open_targets_graphql",
             {"query_string": _TARGET_QUERY, "variables": {"ensemblId": "ENSG00000139618"}},

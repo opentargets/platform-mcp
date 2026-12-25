@@ -11,15 +11,14 @@ import pytest
 from graphql import GraphQLSchema, build_schema
 
 from open_targets_platform_mcp.di import Container
-from open_targets_platform_mcp.services.graphql.transport_service import (
-    GraphQLTransportService,
-    _execute_graphql_query,
-)
-
 if TYPE_CHECKING:
     from gql.client import AsyncClientSession
 
     from open_targets_platform_mcp.model.query_result import QueryResult
+from open_targets_platform_mcp.services.graphql.transport_service import (
+    GraphQLTransportService,
+    _execute_graphql_query,
+)
 
 # ---------------------------------------------------------------------------
 # --live flag
@@ -204,8 +203,9 @@ async def mcp_client_no_jq(mock_gql_session, mock_schema_resource, di_container:
     from fastmcp import Client
 
     from open_targets_platform_mcp.create_server import create_server
+    from open_targets_platform_mcp.settings import Settings
 
-    server = create_server(container=di_container)
+    server = create_server(container=di_container, settings=Settings())
     async with Client(server) as client:
         yield client
 
@@ -219,12 +219,8 @@ async def mcp_client_jq(mock_gql_session, mock_schema_resource, di_container: Co
     from fastmcp import Client
 
     from open_targets_platform_mcp.create_server import create_server
-    from open_targets_platform_mcp.settings import settings
+    from open_targets_platform_mcp.settings import Settings
 
-    settings.jq_enabled = True
-    try:
-        server = create_server(container=di_container)
-        async with Client(server) as client:
-            yield client
-    finally:
-        settings.jq_enabled = False
+    server = create_server(container=di_container, settings=Settings(jq_enabled=True))
+    async with Client(server) as client:
+        yield client

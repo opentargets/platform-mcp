@@ -204,10 +204,11 @@ class TestCategoriesIntegrity:
             _expand_types,
             _load_categories,
         )
-        from open_targets_platform_mcp.settings import settings
+        from open_targets_platform_mcp.settings import Settings
 
         graph = _build_type_graph(graphql_schema)
-        max_depth = None if settings.subschema_depth == "exhaustive" else settings.subschema_depth
+        depth = Settings().subschema_depth
+        max_depth = None if depth == "exhaustive" else depth
         defined = set().union(
             *(_expand_types(category, graph, max_depth) for category in _load_categories().values()),
         )

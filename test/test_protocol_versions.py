@@ -20,7 +20,7 @@ import pytest
 from fastmcp import Client
 
 from open_targets_platform_mcp.create_server import create_server
-from open_targets_platform_mcp.settings import settings
+from open_targets_platform_mcp.settings import Settings
 
 if TYPE_CHECKING:
     from starlette.applications import Starlette
@@ -63,9 +63,21 @@ def _parse(response: httpx2.Response) -> dict[str, Any]:
 
 
 @pytest.fixture
-async def http_app(mock_gql_session, mock_schema_resource, di_container: Container):
+def http_app(mock_gql_session, mock_schema_resource, di_container: Container):
     """Build the stateless HTTP app, as served in production."""
-    server = create_server(container=di_container)
+    server = create_server(container=di_container, settings=Settings())
+    return server.http_app(stateless_http=True)
+
+
+@pytest.fixture
+def rate_limited_app(mock_gql_session, mock_schema_resource, di_container: Container):
+    """Build the app with a single token that practically never refills."""
+    settings = Settings(
+        rate_limiting_enabled=True,
+        rate_limiting_max_requests_per_second=0.0001,
+        rate_limiting_burst_capacity=1,
+    )
+    server = create_server(container=di_container, settings=settings)
     return server.http_app(stateless_http=True)
 
 
@@ -239,32 +251,9 @@ class TestLegacyProtocol:
             assert json.loads(result["content"][0]["text"])["BRCA1"][0]["id"] == "ENSG00000012048"
 
 
-@pytest.fixture
-def strict_rate_limit():
-    """Enable rate limiting with a single token that practically never refills."""
-    from open_targets_platform_mcp.settings import settings
-
-    previous = (
-        settings.rate_limiting_enabled,
-        settings.rate_limiting_max_requests_per_second,
-        settings.rate_limiting_burst_capacity,
-    )
-    settings.rate_limiting_enabled = True
-    settings.rate_limiting_max_requests_per_second = 0.0001
-    settings.rate_limiting_burst_capacity = 1
-    try:
-        yield
-    finally:
-        (
-            settings.rate_limiting_enabled,
-            settings.rate_limiting_max_requests_per_second,
-            settings.rate_limiting_burst_capacity,
-        ) = previous
-
-
 class TestRateLimitingExemptions:
-    async def test_negotiation_requests_are_never_rate_limited(self, strict_rate_limit, http_app):
-        async with _serve(http_app) as http_client:
+    async def test_negotiation_requests_are_never_rate_limited(self, rate_limited_app):
+        async with _serve(rate_limited_app) as http_client:
             discover = {
                 "jsonrpc": "2.0",
                 "id": 1,
@@ -311,22 +300,16 @@ class TestHomepage:
 async def test_jq_modes_build_distinct_wires_in_one_process(di_container: Container) -> None:
     """Building jq-off and jq-on servers in one process yields distinct wires.
 
-    The transform is chosen from settings at construction time, so each
-    server freezes its own wire regardless of the later settings value.
+    The transform is chosen from the settings at construction time, so
+    each server freezes its own wire regardless of the other one.
     """
-    previous = settings.jq_enabled
-    try:
-        settings.jq_enabled = False
-        nojq_server = create_server(container=di_container)
-        settings.jq_enabled = True
-        jq_server = create_server(container=di_container)
+    nojq_server = create_server(container=di_container, settings=Settings(jq_enabled=False))
+    jq_server = create_server(container=di_container, settings=Settings(jq_enabled=True))
 
-        async with Client(nojq_server) as nojq_client:
-            nojq_tools = {t.name: t for t in await nojq_client.list_tools()}
-        async with Client(jq_server) as jq_client:
-            jq_tools = {t.name: t for t in await jq_client.list_tools()}
-    finally:
-        settings.jq_enabled = previous
+    async with Client(nojq_server) as nojq_client:
+        nojq_tools = {t.name: t for t in await nojq_client.list_tools()}
+    async with Client(jq_server) as jq_client:
+        jq_tools = {t.name: t for t in await jq_client.list_tools()}
 
     assert set(nojq_tools) == EXPECTED_TOOLS
     assert set(jq_tools) == EXPECTED_TOOLS
