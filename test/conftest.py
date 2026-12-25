@@ -11,14 +11,15 @@ import pytest
 from graphql import GraphQLSchema, build_schema
 
 from open_targets_platform_mcp.di import Container
-if TYPE_CHECKING:
-    from gql.client import AsyncClientSession
-
-    from open_targets_platform_mcp.model.query_result import QueryResult
 from open_targets_platform_mcp.services.graphql.transport_service import (
     GraphQLTransportService,
     _execute_graphql_query,
 )
+
+if TYPE_CHECKING:
+    from gql.client import AsyncClientSession
+
+    from open_targets_platform_mcp.model.query_result import QueryResult
 
 # ---------------------------------------------------------------------------
 # --live flag
