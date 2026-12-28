@@ -116,6 +116,16 @@ class TestQueryWithJq:
         assert "jq_filter" in desc
         assert "//" in desc
 
+    @pytest.mark.asyncio
+    async def test_jq_filter_parameter_description_explains_response_root(self, mcp_client_jq):
+        tools = {t.name: t for t in await mcp_client_jq.list_tools()}
+        props = tools["query_open_targets_graphql"].inputSchema.get("properties", {})
+
+        desc = props["jq_filter"]["description"]
+        assert "top-level fields" in desc
+        assert ".target.approvedSymbol" in desc
+        assert "not `.data.target.approvedSymbol`" in desc
+
 
 # ---------------------------------------------------------------------------
 # batch_query_open_targets_graphql — jq enabled
@@ -205,3 +215,13 @@ class TestBatchQueryWithJq:
         desc = tools["batch_query_open_targets_graphql"].description
 
         assert "jq_filter" in desc
+
+    @pytest.mark.asyncio
+    async def test_jq_filter_parameter_description_explains_response_root(self, mcp_client_jq):
+        tools = {t.name: t for t in await mcp_client_jq.list_tools()}
+        props = tools["batch_query_open_targets_graphql"].inputSchema.get("properties", {})
+
+        desc = props["jq_filter"]["description"]
+        assert "top-level fields" in desc
+        assert ".target.approvedSymbol" in desc
+        assert "not `.data.target.approvedSymbol`" in desc
