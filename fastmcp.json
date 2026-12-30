@@ -12,7 +12,6 @@
     "env": {
       "OTP_MCP_API_ENDPOINT": "https://api.2612.platform.opentargets.org/graphql",
       "OTP_MCP_API_CALL_TIMEOUT": "30",
-      "OTP_MCP_STATELESS_HTTP": "true",
       "OTP_MCP_RATE_LIMITING_ENABLED": "false",
       "OTP_MCP_RATE_LIMITING_MAX_REQUESTS_PER_SECOND": "3",
       "OTP_MCP_RATE_LIMITING_BURST_CAPACITY": "100",

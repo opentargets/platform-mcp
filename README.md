@@ -147,7 +147,6 @@ Business settings are environment variables. `fastmcp.json` at the repository ro
 | `OTP_MCP_API_CALL_TIMEOUT` | `30` | API request timeout in seconds |
 | `OTP_MCP_SERVER_NAME` | derived from the package version | Server name shown to clients |
 | `OTP_MCP_HTTP_BASE_URL` | unset | Public base URL appended to the HTTP User-Agent |
-| `OTP_MCP_STATELESS_HTTP` | `true` | Serve HTTP without sessions |
 | `OTP_MCP_RATE_LIMITING_ENABLED` | `false` | Enable request rate limiting |
 | `OTP_MCP_RATE_LIMITING_MAX_REQUESTS_PER_SECOND` | `3` | Sustained rate when rate limiting is enabled |
 | `OTP_MCP_RATE_LIMITING_BURST_CAPACITY` | `100` | Burst capacity when rate limiting is enabled |
@@ -176,7 +175,6 @@ The full shipped file:
     "env": {
       "OTP_MCP_API_ENDPOINT": "https://api.2612.platform.opentargets.org/graphql",
       "OTP_MCP_API_CALL_TIMEOUT": "30",
-      "OTP_MCP_STATELESS_HTTP": "true",
       "OTP_MCP_RATE_LIMITING_ENABLED": "false",
       "OTP_MCP_RATE_LIMITING_MAX_REQUESTS_PER_SECOND": "3",
       "OTP_MCP_RATE_LIMITING_BURST_CAPACITY": "100",

@@ -44,7 +44,6 @@ class Settings(BaseModel):
         f"Model Context Protocol server (version {__version__}) for Open Targets Platform (version {PLATFORM_VERSION})"
     )
     http_base_url: HttpUrl | None = None
-    stateless_http: bool = True
     rate_limiting_enabled: bool = False
     rate_limiting_max_requests_per_second: float = 3
     rate_limiting_burst_capacity: int = 100

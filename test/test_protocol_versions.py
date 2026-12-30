@@ -66,7 +66,7 @@ def _parse(response: httpx2.Response) -> dict[str, Any]:
 def http_app(mock_gql_session, mock_schema_resource, di_container: Container):
     """Build the stateless HTTP app, as served in production."""
     server = create_server(container=di_container, settings=Settings())
-    return server.http_app(stateless_http=True)
+    return server.http_app()
 
 
 @pytest.fixture
@@ -78,7 +78,7 @@ def rate_limited_app(mock_gql_session, mock_schema_resource, di_container: Conta
         rate_limiting_burst_capacity=1,
     )
     server = create_server(container=di_container, settings=settings)
-    return server.http_app(stateless_http=True)
+    return server.http_app()
 
 
 @asynccontextmanager

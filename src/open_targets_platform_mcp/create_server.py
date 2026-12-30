@@ -106,9 +106,9 @@ def create_server(container: Container | None = None, settings: Settings | None 
     # Read when FastMCP() is constructed, so it must be set before that.
     fastmcp.settings.enable_subscriptions_listen = False
 
-    # fastmcp.json has no field for statelessness, so the
-    # HTTP transport reads it from the runtime settings at run time instead.
-    fastmcp.settings.stateless_http = settings.stateless_http
+    # Always serve statelessly: FastMCP's HTTP transport reads the mode from
+    # this runtime setting, which is not a product setting.
+    fastmcp.settings.stateless_http = True
 
     transforms: Sequence[ToolTransform] = []
     if not settings.jq_enabled:
