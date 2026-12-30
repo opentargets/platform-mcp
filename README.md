@@ -65,7 +65,7 @@ To use the package without keeping a clone, place two small files in your own di
 
 ```python
 # server.py
-from open_targets_platform_mcp.create_server import create_server
+from open_targets_platform_mcp.server import create_server
 ```
 
 ```json
@@ -164,7 +164,7 @@ The full shipped file:
 {
   "$schema": "https://gofastmcp.com/public/schemas/fastmcp.json/v1.json",
   "source": {
-    "path": "src/open_targets_platform_mcp/create_server.py",
+    "path": "src/open_targets_platform_mcp/server.py",
     "entrypoint": "create_server"
   },
   "deployment": {

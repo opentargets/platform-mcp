@@ -203,7 +203,7 @@ async def mcp_client_no_jq(mock_gql_session, mock_schema_resource, di_container:
     """
     from fastmcp import Client
 
-    from open_targets_platform_mcp.create_server import create_server
+    from open_targets_platform_mcp.server import create_server
     from open_targets_platform_mcp.settings import Settings
 
     server = create_server(container=di_container, settings=Settings())
@@ -219,7 +219,7 @@ async def mcp_client_jq(mock_gql_session, mock_schema_resource, di_container: Co
     """
     from fastmcp import Client
 
-    from open_targets_platform_mcp.create_server import create_server
+    from open_targets_platform_mcp.server import create_server
     from open_targets_platform_mcp.settings import Settings
 
     server = create_server(container=di_container, settings=Settings(jq_enabled=True))

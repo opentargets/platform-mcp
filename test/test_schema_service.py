@@ -12,8 +12,8 @@ from fastmcp.exceptions import ToolError
 from graphql import GraphQLSchema, build_schema
 from mcp.types import TextContent
 
-from open_targets_platform_mcp.create_server import create_server
 from open_targets_platform_mcp.di import Container
+from open_targets_platform_mcp.server import create_server
 from open_targets_platform_mcp.services.graphql import GraphQLSchemaService, GraphQLTransportService
 from open_targets_platform_mcp.settings import Settings
 

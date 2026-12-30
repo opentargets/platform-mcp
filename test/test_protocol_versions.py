@@ -19,7 +19,7 @@ import httpx2
 import pytest
 from fastmcp import Client
 
-from open_targets_platform_mcp.create_server import create_server
+from open_targets_platform_mcp.server import create_server
 from open_targets_platform_mcp.settings import Settings
 
 if TYPE_CHECKING:

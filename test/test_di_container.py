@@ -14,9 +14,9 @@ from graphql import GraphQLSchema, build_schema
 from uncalled_for.frames import frame_scope
 
 import open_targets_platform_mcp.services.graphql.transport_service as gql_module
-from open_targets_platform_mcp.create_server import create_server
 from open_targets_platform_mcp.di import Container, Inject
 from open_targets_platform_mcp.model.query_result import QueryResult
+from open_targets_platform_mcp.server import create_server
 from open_targets_platform_mcp.services.graphql import GraphQLTransportService
 from open_targets_platform_mcp.services.graphql.transport_service import (
     GraphQLSessionTransportService,
