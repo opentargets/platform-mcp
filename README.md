@@ -15,11 +15,10 @@ This package is the official Open Targets Platform MCP server implementation tha
 - [Official MCP Server](#official-mcp-server)
 - [Local Deployment](#local-deployment)
 - [FastMCP CLI](#fastmcp-cli)
-- [Server Settings](#server-settings)
 - [Available Tools](#available-tools)
 - [Strategy](#strategy)
-- [Project Structure](#project-structure)
 - [Testing](#testing)
+- [Development model](#development-model)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -30,181 +29,51 @@ This package is the official Open Targets Platform MCP server implementation tha
 - 📊 **Query Execution**: Execute custom GraphQL queries against the Open Targets Platform API
 - ⚡ **Batch Query Processing**: Execute the same query multiple times with different parameters efficiently
 - 🔎 **Entity Search**: Search for entities across multiple types (targets, diseases, drugs, variants, studies)
-- 🛠️ **Single-File Configuration**: Deployment and business settings are configured in `fastmcp.json`
+- 🛠️ **Configurable Settings**: Business settings come from `OTP_MCP_*` environment variables; see [SETTINGS.md](SETTINGS.md)
 - 🎯 **jq Filtering** (Optional): Server-side JSON processing using [jq](https://jqlang.org/) to reduce token consumption and improve performance. See [jq Filtering](#jq-filtering-optional) for details.
 
 ## Official MCP Server
 
-The easiest way to use Open Targets Platform MCP is through the hosted service provided by Open Targets infrastructure at `https://mcp.platform.opentargets.org/mcp`
+The easiest way to use Open Targets Platform MCP is through the hosted service provided by Open Targets infrastructure at `https://mcp.platform.opentargets.org/mcp`.
 
 ## Local Deployment
+
+All three methods launch `otp-mcp`, a thin wrapper around `fastmcp run` that uses the defaults in the packaged [`fastmcp.json`](src/open_targets_platform_mcp/fastmcp.json). Business settings come from `OTP_MCP_*` environment variables documented in [SETTINGS.md](SETTINGS.md).
+
+### Via uvx
+
+```bash
+uvx --from git+https://github.com/opentargets/open-targets-platform-mcp otp-mcp
+```
+
+### Docker
+
+```bash
+docker pull ghcr.io/opentargets/open-targets-platform-mcp
+docker run -p 8000:8000 ghcr.io/opentargets/open-targets-platform-mcp --host 0.0.0.0
+```
 
 ### From a Clone
 
 ```bash
-# Clone the repository
 git clone https://github.com/opentargets/open-targets-platform-mcp.git
 cd open-targets-platform-mcp
-
-# Install dependencies
 uv sync
+uv run otp-mcp
 ```
 
-The repository ships a `fastmcp.json` describing the server source, the deployment, and the business settings. Run it with FastMCP's own CLI:
-
-```bash
-# HTTP server on 0.0.0.0:8000, as configured in fastmcp.json
-uv run fastmcp run fastmcp.json
-```
-
-See [FastMCP CLI](#fastmcp-cli) for development reloads, tool listing and transport overrides.
-
-### Use From Another Project
-
-To use the package without keeping a clone, place two small files in your own directory:
-
-```python
-# server.py
-from open_targets_platform_mcp.server import create_server
-```
-
-```json
-{
-  "source": {
-    "path": "server.py",
-    "entrypoint": "create_server"
-  },
-  "deployment": {
-    "env": {
-      "OTP_MCP_API_CALL_TIMEOUT": "60",
-      "OTP_MCP_JQ_ENABLED": "true"
-    }
-  }
-}
-```
-
-Every business setting is an environment variable declared in the `deployment.env` block; any variable from the [Server Settings](#server-settings) table can go there, written as a string. Without a `transport` in `deployment`, FastMCP serves stdio, which is what local clients expect; add `"transport": "http"` (with `host` and `port`) to serve HTTP.
-
-Then run it from that directory:
-
-```bash
-uvx --from git+https://github.com/opentargets/open-targets-platform-mcp fastmcp run fastmcp.json
-```
-
-### Docker Deployment
-
-You can run the MCP server using the official Docker image:
-
-```bash
-# Pull the latest image
-docker pull ghcr.io/opentargets/open-targets-platform-mcp
-
-# Run with HTTP transport on port 8000
-docker run -p 8000:8000 ghcr.io/opentargets/open-targets-platform-mcp
-```
-
-The image ships `/app/fastmcp.json` and its command is `fastmcp run fastmcp.json`, which already binds `0.0.0.0:8000`; no environment variables are needed. To change settings, mount a file over the shipped one:
-
-```bash
-docker run -p 8000:8000 \
-  -v "$PWD/fastmcp.json:/app/fastmcp.json:ro" \
-  ghcr.io/opentargets/open-targets-platform-mcp
-```
-
-The file's `deployment.env` wins over the container environment: FastMCP writes those values into the process environment before importing the server, overwriting anything `-e` set. So a `-e OTP_MCP_JQ_ENABLED=true` alone has no effect while the file declares `false`; edit the mounted file instead. `-e` only matters for a variable the file leaves out, such as `OTP_MCP_HTTP_BASE_URL`.
+The Docker command overrides the bind host to `0.0.0.0` so the published port reaches the container.
 
 ## FastMCP CLI
 
-FastMCP's CLI is the only supported entry point; the package itself installs no commands and accepts no flags. All configuration lives in `fastmcp.json`; see [Server Settings](#server-settings) for the variables it declares.
+`otp-mcp` forwards its arguments to `fastmcp run` with the packaged [`fastmcp.json`](src/open_targets_platform_mcp/fastmcp.json), so custom deployments can use FastMCP's CLI options, alternative config files, or environment settings:
 
-```bash
-# Run the server described by fastmcp.json
-uv run fastmcp run fastmcp.json
-
-# Reload on file change
-uv run fastmcp dev fastmcp.json
-
-# List the server's tools
-uv run fastmcp inspect fastmcp.json
-
-# Serve stdio for a local desktop client
-uv run fastmcp run fastmcp.json --transport stdio
-```
-
-`fastmcp.json` at the repository root is the single configuration file: `source`, `deployment`, and the `deployment.env` block holding every business setting. Edit it in place rather than adding a second file — a variant would have to duplicate the whole `deployment.env` block — and use the CLI's `--transport` flag when a single run needs a different transport.
-
-The shipped file sets `deployment.cwd` to `"."`, which makes the working directory the config file's own directory, so `fastmcp run /path/to/fastmcp.json` works regardless of where you invoke it. If you copy the file elsewhere, keep `"cwd": "."`.
+- **Deployment arguments** override the config's `deployment` fields (CLI flags > `fastmcp.json` > FastMCP defaults), for example `uv run otp-mcp --port 9000`, `uv run otp-mcp --transport stdio`, or `docker run -p 9000:9000 ghcr.io/opentargets/open-targets-platform-mcp --host 0.0.0.0 --port 9000`.
+- **Alternative config file**: run FastMCP's CLI with another config path, for example `uv run fastmcp run path/to/other.fastmcp.json`. [`prod.fastmcp.json`](src/open_targets_platform_mcp/prod.fastmcp.json) is kept as a reference for the production parameter values; see the [FastMCP project configuration documentation](https://gofastmcp.com/deployment/server-configuration) for the format.
+- **Business settings**: the canonical `fastmcp.json` leaves `deployment.env` empty, so `OTP_MCP_*` values come from the process environment, for example `OTP_MCP_JQ_ENABLED=true uv run otp-mcp` or `docker run -e OTP_MCP_JQ_ENABLED=true ...`; see [SETTINGS.md](SETTINGS.md).
+- **Development tools**: `fastmcp dev inspector` and `fastmcp inspect` take the config path explicitly, for example `uv run fastmcp dev inspector src/open_targets_platform_mcp/fastmcp.json`. `fastmcp run` auto-detects only a `fastmcp.json` in the current working directory; configs in subdirectories or with other names must be passed explicitly.
 
 > **Note**: For all FastMCP CLI options, see the [FastMCP documentation](https://gofastmcp.com/patterns/cli#fastmcp-run).
-
-## Server Settings
-
-Business settings are environment variables. `fastmcp.json` at the repository root is the only place they are written down: FastMCP applies its `deployment.env` block before importing the server, so that block is the configuration. Each variable is `OTP_MCP_` followed by the upper-case setting name.
-
-| Environment variable | Default | Description |
-|---------------------|---------|-------------|
-| `OTP_MCP_API_ENDPOINT` | `https://api.2612.platform.opentargets.org/graphql` | Open Targets Platform GraphQL endpoint |
-| `OTP_MCP_API_CALL_TIMEOUT` | `30` | API request timeout in seconds |
-| `OTP_MCP_SERVER_NAME` | derived from the package version | Server name shown to clients |
-| `OTP_MCP_HTTP_BASE_URL` | unset | Public base URL appended to the HTTP User-Agent |
-| `OTP_MCP_RATE_LIMITING_ENABLED` | `false` | Enable request rate limiting |
-| `OTP_MCP_RATE_LIMITING_MAX_REQUESTS_PER_SECOND` | `3` | Sustained rate when rate limiting is enabled |
-| `OTP_MCP_RATE_LIMITING_BURST_CAPACITY` | `100` | Burst capacity when rate limiting is enabled |
-| `OTP_MCP_DETAILED_TIMING_ENABLED` | `false` | Log per-request timing |
-| `OTP_MCP_JQ_ENABLED` | `false` | Enable jq filtering (adds a `jq_filter` argument to the query tools) |
-| `OTP_MCP_SUBSCHEMA_DEPTH` | `1` | Reference expansion depth for category subschemas; an integer (`0` = none) or `"exhaustive"` |
-
-Every value is a string in the JSON. `OTP_MCP_SERVER_NAME` is derived from the package version and `OTP_MCP_HTTP_BASE_URL` is unset, so the shipped file omits both; add them to `deployment.env` to set them explicitly.
-
-Unknown `OTP_MCP_*` variables are ignored, so a typo silently falls back to the default. The shipped file therefore declares every knob explicitly — keep it that way when editing.
-
-The full shipped file:
-
-```json
-{
-  "$schema": "https://gofastmcp.com/public/schemas/fastmcp.json/v1.json",
-  "source": {
-    "path": "src/open_targets_platform_mcp/server.py",
-    "entrypoint": "create_server"
-  },
-  "deployment": {
-    "cwd": ".",
-    "transport": "http",
-    "host": "0.0.0.0",
-    "port": 8000,
-    "env": {
-      "OTP_MCP_API_ENDPOINT": "https://api.2612.platform.opentargets.org/graphql",
-      "OTP_MCP_API_CALL_TIMEOUT": "30",
-      "OTP_MCP_RATE_LIMITING_ENABLED": "false",
-      "OTP_MCP_RATE_LIMITING_MAX_REQUESTS_PER_SECOND": "3",
-      "OTP_MCP_RATE_LIMITING_BURST_CAPACITY": "100",
-      "OTP_MCP_DETAILED_TIMING_ENABLED": "false",
-      "OTP_MCP_JQ_ENABLED": "false",
-      "OTP_MCP_SUBSCHEMA_DEPTH": "1"
-    }
-  }
-}
-```
-
-**Example** — jq filtering, a longer timeout and a deeper subschema. Change only the matching entries inside the `deployment.env` block above:
-
-```json
-"env": {
-  "OTP_MCP_API_CALL_TIMEOUT": "60",
-  "OTP_MCP_JQ_ENABLED": "true",
-  "OTP_MCP_SUBSCHEMA_DEPTH": "2"
-}
-```
-
-The `deployment` section is owned by FastMCP. The shipped values are:
-
-| Key | Shipped value | Description |
-|-----|---------------|-------------|
-| `transport` | `http` | One of `stdio`, `http`, `sse`, `streamable-http` |
-| `host` | `0.0.0.0` | HTTP bind host (HTTP transports only) |
-| `port` | `8000` | HTTP port (HTTP transports only) |
-| `cwd` | `.` | Working directory; `"."` makes it the config file's own directory |
-| `env` | see the table above | Environment applied before the server is imported |
 
 ## Available Tools
 
@@ -222,7 +91,7 @@ The MCP server implements a 3-step workflow that guides the LLM to efficiently r
 
 ### Step 1: Learn Query Structure from Schema
 
-The LLM calls `get_open_targets_graphql_schema` with specific categories (e.g., "targets", "drug-mechanisms") to retrieve a focused subset of the schema. This provides detailed documentation for relevant types and fields, enabling the LLM to construct valid queries without being overwhelmed by the entire schema. The schema also includes specific guidance on how to properly declare GraphQL variables to avoid variable resolution errors.
+The LLM calls `get_open_targets_graphql_schema` with specific categories (e.g., `"clinical-genetics"`, `"drug-mechanisms"`) to retrieve a focused subset of the schema. This provides detailed documentation for relevant types and fields, enabling the LLM to construct valid queries without being overwhelmed by the entire schema. The schema also includes specific guidance on how to properly declare GraphQL variables to avoid variable resolution errors.
 
 If deeper or more specific schema exploration is needed, the LLM can fall back to the `get_type_dependencies` tool to fetch the exact dependency tree and SDL subset for one or more specific types.
 
@@ -244,26 +113,25 @@ The LLM constructs and executes GraphQL queries using:
 - Query structure from the schema
 - **jq filters** (optional, when enabled) to extract only requested fields, minimizing token consumption
 
-
 **Tool selection:**
 - `query_open_targets_graphql` for single queries
 - `batch_query_open_targets_graphql` for multiple identical queries with different parameters (reduces latency and tokens)
 
-### jq Filtering (Optional)
+## jq Filtering (Optional)
 
-The MCP server supports optional server-side JSON processing using jq expressions. This feature is **disabled by default**; enable it by setting `OTP_MCP_JQ_ENABLED` to `"true"` in the `deployment.env` block of `fastmcp.json`.
+The MCP server supports optional server-side JSON processing using jq expressions. This feature is **disabled by default**; enable it by setting `OTP_MCP_JQ_ENABLED` to `"true"` in the environment.
 
-#### Enable jq Filtering When:
+### Enable jq Filtering When:
 - You want to reduce token consumption by extracting only specific fields from API responses
 - Working with large API responses where only a subset of data is needed
 - The calling LLM is proficient at tool calling and can reliably construct jq filters
 
-#### Disable jq Filtering When:
+### Disable jq Filtering When:
 - Simplicity is preferred over optimization
 - Working with straightforward queries that don't benefit from filtering
 - The LLM should receive complete API responses
 
-#### How jq Filtering Works
+### How jq Filtering Works
 
 When jq filtering is enabled, the query tools expose a `jq_filter` parameter. The jq filter is applied server-side before the response is returned, extracting only the relevant data and discarding unnecessary fields.
 
@@ -277,19 +145,13 @@ This significantly reduces token consumption by returning only the requested fie
 
 ## Testing
 
-The test suite is built around two guiding principles:
-
-**1. Test at the highest meaningful level.**
-Tests exercise the server through the [fastmcp](https://gofastmcp.com/) in-process client (`Client.call_tool()`), the same interface an LLM uses at runtime. This makes every test a near-system test: tool registration, argument validation, description generation, and response serialisation are all covered as a single end-to-end path, rather than testing internal functions in isolation.
-
-**2. Use GraphQL replay instead of live network calls.**
-Real API responses are recorded once into a cassette file (`test/fixtures/generated/graphql_cassette.json`) by running the generator script against the live API. During normal test runs the cassette is replayed deterministically, so tests are fast, reproducible, and do not depend on network availability. The cassette is regenerated intentionally when new queries are needed:
+Tests drive the server through [FastMCP](https://gofastmcp.com/)'s in-process client (`Client.call_tool()`)—the same interface an LLM uses at runtime—and replay recorded GraphQL responses from `test/fixtures/generated/graphql_cassette.json`, so runs are deterministic and need no network. Regenerate the cassette when queries change:
 
 ```bash
 uv run python scripts/generate_fixtures.py
 ```
 
-To run tests against the live API instead of the cassette:
+Run against the live API instead of the cassette:
 
 ```bash
 uv run python -m pytest --live
