@@ -1,9 +1,8 @@
 """Business settings, read from environment variables.
 
-The values are written down in one place: the `deployment.env` block of
-`fastmcp.json`, which FastMCP applies before it imports the server. Each
-variable is `OTP_MCP_` followed by the field name, and `Settings` validates
-them into a frozen model that the services read their fields from.
+Each variable is `OTP_MCP_` followed by the field name; `Settings` validates
+the process environment into a frozen model that the services read their
+fields from.
 """
 
 from __future__ import annotations
@@ -29,11 +28,9 @@ class Settings(BaseModel):
     """The server's own settings, validated from the environment.
 
     Unknown environment variables are ignored because the environment is
-    shared with everything else in the process; a typo in `fastmcp.json`
-    therefore falls back to the default rather than failing, so the file
-    lists every knob explicitly (see `test_settings.py`). The model is
-    frozen: settings are values consumers receive, not process state they
-    mutate.
+    shared with everything else in the process; a typo therefore falls back
+    to the default rather than failing. The model is frozen: settings are
+    values consumers receive, not process state they mutate.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)

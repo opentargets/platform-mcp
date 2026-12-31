@@ -90,7 +90,7 @@ def create_server(container: Container | None = None, settings: Settings | None 
             bindings a served app resolves. When omitted, the lifespan
             creates a fresh container for this server.
         settings: Settings for this server. When omitted, it is read
-            from the environment that `fastmcp.json` declares.
+            from the process environment.
 
     Returns:
         FastMCP: Configured MCP server instance with all tools registered

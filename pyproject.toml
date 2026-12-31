@@ -40,6 +40,9 @@ Homepage = "https://github.com/opentargets/open-targets-platform-mcp"
 Repository = "https://github.com/opentargets/open-targets-platform-mcp"
 Documentation = "https://github.com/opentargets/open-targets-platform-mcp"
 
+[project.scripts]
+otp-mcp = "open_targets_platform_mcp.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=7.2.0",
