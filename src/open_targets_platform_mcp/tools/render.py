@@ -1,29 +1,60 @@
+"""Render the caller-facing description of a tool and its parameter variants."""
+
 import functools
 import inspect
 from collections.abc import Callable
 from typing import Annotated, Any, Union, cast, get_args, get_origin, get_type_hints
 
+from fastmcp.tools.tool_transform import ArgTransformConfig, ToolTransformConfig
 from pydantic.fields import FieldInfo
+from uncalled_for import get_dependency_parameters
 
 
-def clone_function_with_removed_parameter(func: Callable[..., Any], param_name: str) -> Callable[..., Any]:
-    """Clone a function with a specified parameter removed.
+def without_parameter(func: Callable[..., Any], parameter: str, description: str) -> ToolTransformConfig:
+    """Return the transform that hides *parameter* and rebuilds *description*.
 
-    Used for removing the jq option without repeating function signature
-    annotations.
+    The description is rendered from the signature without the hidden
+    parameter, so the argument list matches what the caller receives.
+
+    Args:
+        func: Tool function whose variant is described.
+        parameter: Parameter name to hide from the published schema.
+        description: Text to render in place of the tool's description.
     """
+    return ToolTransformConfig(
+        description=build_description(_clone_without_parameter(func, parameter), description),
+        arguments={parameter: ArgTransformConfig(hide=True)},
+    )
+
+
+def _clone_without_parameter(func: Callable[..., Any], parameter: str) -> Callable[..., Any]:
+    """Clone *func* with *parameter* removed from its signature."""
     sig = inspect.signature(func)
 
     parameters = list(sig.parameters.items())
-    if param_name not in sig.parameters:
-        msg = f"Parameter '{param_name}' not found in function '{func.__name__}' signature."
+    if parameter not in sig.parameters:
+        msg = f"Parameter {parameter!r} not found in function {func.__name__!r} signature."
         raise ValueError(msg)
-    new_sig = sig.replace(parameters=[p for name, p in parameters if name != param_name])
+    new_sig = sig.replace(parameters=[param for name, param in parameters if name != parameter])
 
-    @functools.wraps(func)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        kwargs.pop(param_name, None)
-        return func(*args, **kwargs)
+    # Keep coroutine functions async: FastMCP 4 runs sync tool functions in a
+    # worker thread, which would add a pointless thread hop per call here.
+    if inspect.iscoroutinefunction(func):
+
+        @functools.wraps(func)
+        async def async_wrapper(*args: object, **kwargs: object) -> object:
+            kwargs.pop(parameter, None)
+            return await func(*args, **kwargs)
+
+        wrapper = async_wrapper
+    else:
+
+        @functools.wraps(func)
+        def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
+            kwargs.pop(parameter, None)
+            return func(*args, **kwargs)
+
+        wrapper = sync_wrapper
 
     wrapper.__signature__ = new_sig  # type: ignore[attr-defined]
     return wrapper
@@ -98,9 +129,11 @@ def build_description(func: Callable[..., Any], main_text: str | None) -> str:
     The description is built from the function's signature and type
     annotations, which must use Annotated metadata for all parameters and the
     return type. Field(...) is preferred, with a string metadata fallback.
+    Parameters whose values FastMCP injects as dependencies are omitted.
     """
     sig = inspect.signature(func)
     hints = get_type_hints(func, include_extras=True)
+    injected = set(get_dependency_parameters(func))
 
     main_text = main_text or sig.__doc__
     lines = [main_text.strip()] if main_text else []
@@ -110,6 +143,8 @@ def build_description(func: Callable[..., Any], main_text: str | None) -> str:
     lines.append("Args:")
     for name in sig.parameters:
         if name in {"self", "cls"}:
+            continue
+        if name in injected:
             continue
 
         line = _build_line(name, hints[name])
