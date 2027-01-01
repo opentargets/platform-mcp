@@ -10,7 +10,13 @@ import pytest
 from fastmcp.utilities.mcp_server_config import MCPServerConfig
 from pydantic import ValidationError
 
-from open_targets_platform_mcp.settings import ENV_PREFIX, Settings, env_names
+from open_targets_platform_mcp.settings import (
+    DEFAULT_HTTP_LOG_TEMPLATE,
+    DEFAULT_RPC_LOG_TEMPLATE,
+    ENV_PREFIX,
+    Settings,
+    env_names,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _FASTMCP_JSON = _REPO_ROOT / "src" / "open_targets_platform_mcp" / "fastmcp.json"
@@ -97,4 +103,58 @@ class TestProdReference:
         assert settings.rate_limiting_enabled is True
         assert settings.rate_limiting_max_requests_per_second == _PROD_MAX_REQUESTS_PER_SECOND
         assert settings.rate_limiting_burst_capacity == _PROD_BURST_CAPACITY
-        assert settings.detailed_timing_enabled is True
+        declared_env = _declared_env(_PROD_FASTMCP_JSON)
+        assert settings.http_log_template == json.loads(declared_env["OTP_MCP_HTTP_LOG_TEMPLATE"])
+        assert settings.rpc_log_template == json.loads(declared_env["OTP_MCP_RPC_LOG_TEMPLATE"])
+        assert settings.http_log_enabled is False
+        assert settings.rpc_log_enabled is True
+
+
+class TestLoggingSettings:
+    def test_default_templates_are_full_payload_templates(self) -> None:
+        settings = Settings()
+
+        assert settings.http_log_template == DEFAULT_HTTP_LOG_TEMPLATE
+        assert settings.rpc_log_template == DEFAULT_RPC_LOG_TEMPLATE
+        assert set(settings.http_log_template) == {
+            "ts",
+            "event",
+            "method",
+            "path",
+            "query_string",
+            "status",
+            "duration_ms",
+            "peer_ip",
+            "peer_port",
+            "request_headers",
+            "response_headers",
+            "response_body",
+            "trace_id",
+        }
+
+    def test_reads_logging_variables(self) -> None:
+        http_template = {"timestamp": "${ts}", "event": "${event}"}
+        rpc_template = {"time": "${ts}", "method": "${method}"}
+        settings = Settings.from_env(
+            {
+                "OTP_MCP_HTTP_LOG_ENABLED": "false",
+                "OTP_MCP_RPC_LOG_ENABLED": "false",
+                "OTP_MCP_HTTP_LOG_TEMPLATE": json.dumps(http_template),
+                "OTP_MCP_RPC_LOG_TEMPLATE": json.dumps(rpc_template),
+            },
+        )
+
+        assert settings.http_log_enabled is False
+        assert settings.rpc_log_enabled is False
+        assert settings.http_log_template == http_template
+        assert settings.rpc_log_template == rpc_template
+
+    def test_invalid_logging_values_are_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            Settings.from_env({"OTP_MCP_HTTP_LOG_ENABLED": "unknown"})
+
+    def test_invalid_log_template_is_rejected(self) -> None:
+        with pytest.raises(ValidationError):
+            Settings.from_env({"OTP_MCP_HTTP_LOG_TEMPLATE": "not-json"})
+        with pytest.raises(ValidationError):
+            Settings.from_env({"OTP_MCP_RPC_LOG_TEMPLATE": json.dumps(["not", "an", "object"])})

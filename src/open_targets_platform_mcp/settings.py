@@ -8,14 +8,43 @@ fields from.
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Literal
+from collections.abc import Mapping  # noqa: TC003  # Pydantic resolves field annotations at runtime.
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, Json
 
 from open_targets_platform_mcp import __version__
 
-if TYPE_CHECKING:
-    from collections.abc import Mapping
+DEFAULT_HTTP_LOG_TEMPLATE: dict[str, object] = {
+    "ts": "${ts}",
+    "event": "${event}",
+    "method": "${method}",
+    "path": "${path}",
+    "query_string": "${query_string}",
+    "status": "${status}",
+    "duration_ms": "${duration_ms}",
+    "peer_ip": "${peer_ip}",
+    "peer_port": "${peer_port}",
+    "request_headers": "${request_headers}",
+    "response_headers": "${response_headers}",
+    "response_body": "${response_body}",
+    "trace_id": "${trace_id}",
+}
+
+DEFAULT_RPC_LOG_TEMPLATE: dict[str, object] = {
+    "ts": "${ts}",
+    "event": "${event}",
+    "method": "${method}",
+    "params": "${params}",
+    "request_id": "${request_id}",
+    "protocol_version": "${protocol_version}",
+    "duration_ms": "${duration_ms}",
+    "result": "${result}",
+    "error_type": "${error_type}",
+    "error": "${error}",
+    "code": "${code}",
+    "trace_id": "${trace_id}",
+}
 
 # Open Targets Platform release this server targets. Keep in step with the
 # pinned api_endpoint default below.
@@ -44,7 +73,16 @@ class Settings(BaseModel):
     rate_limiting_enabled: bool = False
     rate_limiting_max_requests_per_second: float = 3
     rate_limiting_burst_capacity: int = 100
-    detailed_timing_enabled: bool = False
+    http_log_enabled: bool = True
+    rpc_log_enabled: bool = True
+    # Json[...] parses JSON strings from the environment; both branches
+    # validate the value as a JSON object.
+    http_log_template: Json[dict[str, object]] | Mapping[str, object] = Field(
+        default_factory=lambda: dict(DEFAULT_HTTP_LOG_TEMPLATE),
+    )
+    rpc_log_template: Json[dict[str, object]] | Mapping[str, object] = Field(
+        default_factory=lambda: dict(DEFAULT_RPC_LOG_TEMPLATE),
+    )
     jq_enabled: bool = False
     subschema_depth: int | Literal["exhaustive"] = 1
 

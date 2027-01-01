@@ -15,6 +15,7 @@ This package is the official Open Targets Platform MCP server implementation tha
 - [Official MCP Server](#official-mcp-server)
 - [Local Deployment](#local-deployment)
 - [FastMCP CLI](#fastmcp-cli)
+- [Structured Logging](#structured-logging)
 - [Available Tools](#available-tools)
 - [Strategy](#strategy)
 - [Testing](#testing)
@@ -30,6 +31,7 @@ This package is the official Open Targets Platform MCP server implementation tha
 - ⚡ **Batch Query Processing**: Execute the same query multiple times with different parameters efficiently
 - 🔎 **Entity Search**: Search for entities across multiple types (targets, diseases, drugs, variants, studies)
 - 🛠️ **Configurable Settings**: Business settings come from `OTP_MCP_*` environment variables; see [SETTINGS.md](SETTINGS.md)
+- 📝 **Structured Logging**: Single-line JSON logs for raw HTTP and RPC observations, with configurable full templates, built-in defaults, and `traceparent` correlation; see [LOGGING.md](LOGGING.md)
 - 🎯 **jq Filtering** (Optional): Server-side JSON processing using [jq](https://jqlang.org/) to reduce token consumption and improve performance. See [jq Filtering](#jq-filtering-optional) for details.
 
 ## Official MCP Server
@@ -69,11 +71,19 @@ The Docker command overrides the bind host to `0.0.0.0` so the published port re
 `otp-mcp` forwards its arguments to `fastmcp run` with the packaged [`fastmcp.json`](src/open_targets_platform_mcp/fastmcp.json), so custom deployments can use FastMCP's CLI options, alternative config files, or environment settings:
 
 - **Deployment arguments** override the config's `deployment` fields (CLI flags > `fastmcp.json` > FastMCP defaults), for example `uv run otp-mcp --port 9000`, `uv run otp-mcp --transport stdio`, or `docker run -p 9000:9000 ghcr.io/opentargets/open-targets-platform-mcp --host 0.0.0.0 --port 9000`.
-- **Alternative config file**: run FastMCP's CLI with another config path, for example `uv run fastmcp run path/to/other.fastmcp.json`. [`prod.fastmcp.json`](src/open_targets_platform_mcp/prod.fastmcp.json) is kept as a reference for the production parameter values; see the [FastMCP project configuration documentation](https://gofastmcp.com/deployment/server-configuration) for the format.
+- **Alternative config file**: run FastMCP's CLI with another config path, for example `uv run fastmcp run path/to/other.fastmcp.json`. [`prod.fastmcp.json`](src/open_targets_platform_mcp/prod.fastmcp.json) is kept as the production reference and includes the Google Cloud Logging templates and logging toggles used with Cloud Run; see the [FastMCP project configuration documentation](https://gofastmcp.com/deployment/server-configuration) for the format.
 - **Business settings**: the canonical `fastmcp.json` leaves `deployment.env` empty, so `OTP_MCP_*` values come from the process environment, for example `OTP_MCP_JQ_ENABLED=true uv run otp-mcp` or `docker run -e OTP_MCP_JQ_ENABLED=true ...`; see [SETTINGS.md](SETTINGS.md).
 - **Development tools**: `fastmcp dev inspector` and `fastmcp inspect` take the config path explicitly, for example `uv run fastmcp dev inspector src/open_targets_platform_mcp/fastmcp.json`. `fastmcp run` auto-detects only a `fastmcp.json` in the current working directory; configs in subdirectories or with other names must be passed explicitly.
 
 > **Note**: For all FastMCP CLI options, see the [FastMCP documentation](https://gofastmcp.com/patterns/cli#fastmcp-run).
+
+## Structured Logging
+
+The server writes one single-line JSON object to stdout for every HTTP request and every dispatched MCP RPC message. Middleware captures raw observed fields only; full per-event templates define the output schema and are compiled at startup into Pydantic data classes. Built-in default templates preserve the default payloads, while `OTP_MCP_HTTP_LOG_TEMPLATE` and `OTP_MCP_RPC_LOG_TEMPLATE` can override them. HTTP and RPC logging are controlled independently by `OTP_MCP_HTTP_LOG_ENABLED` and `OTP_MCP_RPC_LOG_ENABLED`.
+
+The trace ID from inbound W3C `traceparent` headers is attached to both HTTP and RPC records. Uvicorn's default HTTP access log is disabled so stdout contains only the structured JSON records. The production reference [`prod.fastmcp.json`](src/open_targets_platform_mcp/prod.fastmcp.json) shows the Google Cloud Run setup with Cloud Logging field mappings and HTTP logging disabled because Cloud Run already records HTTP requests.
+
+See [LOGGING.md](LOGGING.md) for payload fields, template syntax, trace propagation, and deployment details; logging environment variables are listed in [SETTINGS.md](SETTINGS.md).
 
 ## Available Tools
 

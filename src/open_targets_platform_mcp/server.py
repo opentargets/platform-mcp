@@ -1,22 +1,40 @@
 """Server setup and configuration for Open Targets Platform MCP."""
 
 import base64
-from collections.abc import AsyncIterator, Sequence
+import logging
+import sys
+from collections.abc import AsyncIterator, Callable, Sequence
+from functools import wraps
 from importlib import metadata, resources
+from typing import ParamSpec, Protocol, TypeVar, cast
 
 import fastmcp
 from fastmcp import FastMCP
+from fastmcp.server.http import StarletteWithLifespan
 from fastmcp.server.lifespan import Lifespan, lifespan
-from fastmcp.server.middleware.timing import DetailedTimingMiddleware
 from fastmcp.server.providers import LocalProvider
 from fastmcp.server.transforms import ToolTransform
+from mcp.server.context import ServerMiddleware
 from mcp.types import Icon
+from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
+from starlette.types import ASGIApp
 
 from open_targets_platform_mcp import __version__
 from open_targets_platform_mcp.di import Container
-from open_targets_platform_mcp.middleware import HandshakeExemptRateLimitingMiddleware
+from open_targets_platform_mcp.logger import (
+    JsonEncoder,
+    StructuredFormatter,
+    StructuredStreamHandler,
+    compile_template,
+)
+from open_targets_platform_mcp.middleware import (
+    HandshakeExemptRateLimitingMiddleware,
+    HttpLogMiddleware,
+    RpcLogMiddleware,
+    TraceIdInjectorMiddleware,
+)
 from open_targets_platform_mcp.services.graphql import (
     GraphQLSchemaService,
     GraphQLSessionTransportService,
@@ -30,6 +48,8 @@ from open_targets_platform_mcp.tools.query.tool import query_open_targets_graphq
 from open_targets_platform_mcp.tools.schema.tool import get_open_targets_graphql_schema
 from open_targets_platform_mcp.tools.search_entities.tool import search_entities
 from open_targets_platform_mcp.tools.type_dependencies.tool import get_type_dependencies
+
+LOGGER_NAME = "open_targets_platform_mcp"
 
 
 def _build_server_lifespan(container: Container | None, settings: Settings) -> Lifespan:
@@ -75,6 +95,90 @@ def _build_nojq_transform() -> ToolTransform:
     )
 
 
+_P = ParamSpec("_P")
+_MW_P = ParamSpec("_MW_P")
+_R = TypeVar("_R")
+
+
+class _AsgiMiddlewareFactory(Protocol[_MW_P]):
+    """ASGI middleware constructor accepting the app plus extra arguments."""
+
+    def __call__(self, app: ASGIApp, /, *args: _MW_P.args, **kwargs: _MW_P.kwargs) -> ASGIApp: ...
+
+
+def _wrap_http_app(http_app: Callable[_P, StarletteWithLifespan]) -> Callable[_P, StarletteWithLifespan]:
+    """Wrap FastMCP's HTTP app factory to install ASGI request middleware."""
+
+    @wraps(http_app)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> StarletteWithLifespan:
+        app = http_app(*args, **kwargs)
+        server = cast("_LoggingFastMCP", args[0])
+        app.user_middleware[:0] = list(server.asgi_middleware)
+        return app
+
+    return wrapper
+
+
+def _wrap_run_http_async(run_http_async: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Wrap FastMCP's HTTP runner to disable Uvicorn's duplicate access log."""
+
+    @wraps(run_http_async)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        raw_kwargs = cast("dict[str, object]", kwargs)
+        uvicorn_config = raw_kwargs.get("uvicorn_config")
+        if isinstance(uvicorn_config, dict):
+            raw_kwargs["uvicorn_config"] = {
+                "access_log": False,
+                **cast("dict[str, object]", uvicorn_config),
+            }
+        else:
+            raw_kwargs["uvicorn_config"] = {"access_log": False}
+        return run_http_async(*args, **kwargs)
+
+    return wrapper
+
+
+class _LoggingFastMCP(FastMCP[dict[str, object]]):
+    """FastMCP server that installs request logging on HTTP apps."""
+
+    _asgi_middleware: tuple[Middleware, ...] = ()
+    http_app = _wrap_http_app(FastMCP.http_app)
+    run_http_async = _wrap_run_http_async(FastMCP.run_http_async)
+
+    @property
+    def asgi_middleware(self) -> tuple[Middleware, ...]:
+        """Return the outermost-first ASGI middleware for HTTP apps."""
+        return self._asgi_middleware
+
+    def add_asgi_middleware(
+        self,
+        middleware: _AsgiMiddlewareFactory[_MW_P],
+        *args: _MW_P.args,
+        **kwargs: _MW_P.kwargs,
+    ) -> None:
+        """Append an outermost-first ASGI middleware for HTTP apps."""
+        self._asgi_middleware = (*self._asgi_middleware, Middleware(middleware, *args, **kwargs))
+
+    def add_sdk_middleware(self, middleware: ServerMiddleware[dict[str, object]]) -> None:
+        """Register an SDK server middleware as the outermost middleware."""
+        self._mcp_server.middleware.insert(0, middleware)
+
+
+def _configure_logger(*, enabled: bool, encoder: JsonEncoder) -> None:
+    """Install the stdout structured handler on the named logger."""
+    log = logging.getLogger(LOGGER_NAME)
+    log.setLevel(logging.INFO)
+    log.disabled = not enabled
+    formatter = StructuredFormatter(encoder)
+    for handler in list(log.handlers):
+        if isinstance(handler, StructuredStreamHandler):
+            log.removeHandler(handler)
+    handler = StructuredStreamHandler(sys.stdout)
+    handler.setFormatter(formatter)
+    log.addHandler(handler)
+    log.propagate = False
+
+
 def create_server(container: Container | None = None, settings: Settings | None = None) -> FastMCP:
     """Set up the MCP server with its registered tools.
 
@@ -96,13 +200,20 @@ def create_server(container: Container | None = None, settings: Settings | None 
         FastMCP: Configured MCP server instance with all tools registered
     """
     settings = settings if settings is not None else Settings.from_env()
+    http_template = compile_template(settings.http_log_template, name="HttpLogRecord")
+    rpc_template = compile_template(settings.rpc_log_template, name="RpcLogRecord")
+    encoder = JsonEncoder(http_template=http_template, rpc_template=rpc_template)
+    _configure_logger(
+        enabled=settings.http_log_enabled or settings.rpc_log_enabled,
+        encoder=encoder,
+    )
     favicon_bytes = resources.files("open_targets_platform_mcp.static").joinpath("favicon.png").read_bytes()
     data_uri = f"data:image/png;base64,{base64.b64encode(favicon_bytes).decode('utf-8')}"
 
     # Our tool list never changes at runtime, so there are no change events to
     # deliver. Left on (fastmcp >= 4.2.5 default), every 2026-07-28 client that
     # supports it would hold a `subscriptions/listen` request open for its whole
-    # connection, tying up Cloud Run concurrency and hitting request timeouts.
+    # connection, tying up server concurrency and hitting request timeouts.
     # Read when FastMCP() is constructed, so it must be set before that.
     fastmcp.settings.enable_subscriptions_listen = False
 
@@ -114,7 +225,7 @@ def create_server(container: Container | None = None, settings: Settings | None 
     if not settings.jq_enabled:
         transforms.append(_build_nojq_transform())
 
-    mcp = FastMCP(
+    mcp = _LoggingFastMCP(
         name=settings.server_name,
         version=__version__,
         icons=[Icon(src=data_uri, mime_type="image/png")],
@@ -123,6 +234,14 @@ def create_server(container: Container | None = None, settings: Settings | None 
         transforms=transforms,
         providers=[_build_tool_provider()],
     )
+    if settings.rpc_log_enabled:
+        # Registered on the low-level SDK server so it sees every dispatched
+        # message on both protocol revisions, before FastMCP's bridge.
+        mcp.add_sdk_middleware(RpcLogMiddleware(logger_name=LOGGER_NAME))
+    if settings.http_log_enabled or settings.rpc_log_enabled:
+        mcp.add_asgi_middleware(TraceIdInjectorMiddleware)
+    if settings.http_log_enabled:
+        mcp.add_asgi_middleware(HttpLogMiddleware, logger_name=LOGGER_NAME)
 
     if settings.rate_limiting_enabled:
         mcp.add_middleware(
@@ -131,9 +250,6 @@ def create_server(container: Container | None = None, settings: Settings | None 
                 settings.rate_limiting_burst_capacity,
             ),
         )
-
-    if settings.detailed_timing_enabled:
-        mcp.add_middleware(DetailedTimingMiddleware())
 
     # Register custom HTTP routes
     @mcp.custom_route("/", methods=["GET"])

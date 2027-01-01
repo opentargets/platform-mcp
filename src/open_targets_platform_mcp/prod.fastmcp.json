@@ -16,7 +16,10 @@
       "OTP_MCP_RATE_LIMITING_ENABLED": "true",
       "OTP_MCP_RATE_LIMITING_MAX_REQUESTS_PER_SECOND": "500",
       "OTP_MCP_RATE_LIMITING_BURST_CAPACITY": "5000",
-      "OTP_MCP_DETAILED_TIMING_ENABLED": "true",
+      "OTP_MCP_HTTP_LOG_TEMPLATE": "{\"timestamp\": \"${ts}\", \"logging.googleapis.com/trace\": \"projects/${env:GOOGLE_CLOUD_PROJECT}/traces/${trace_id}\", \"event\": \"${event}\", \"method\": \"${method}\", \"path\": \"${path}\", \"query_string\": \"${query_string}\", \"status\": \"${status}\", \"duration_ms\": \"${duration_ms}\", \"peer_ip\": \"${peer_ip}\", \"peer_port\": \"${peer_port}\", \"request_headers\": \"${request_headers}\", \"response_headers\": \"${response_headers}\", \"response_body\": \"${response_body}\"}",
+      "OTP_MCP_RPC_LOG_TEMPLATE": "{\"timestamp\": \"${ts}\", \"logging.googleapis.com/trace\": \"projects/${env:GOOGLE_CLOUD_PROJECT}/traces/${trace_id}\", \"event\": \"${event}\", \"method\": \"${method}\", \"params\": \"${params}\", \"request_id\": \"${request_id}\", \"protocol_version\": \"${protocol_version}\", \"duration_ms\": \"${duration_ms}\", \"result\": \"${result}\", \"error_type\": \"${error_type}\", \"error\": \"${error}\", \"code\": \"${code}\"}",
+      "OTP_MCP_HTTP_LOG_ENABLED": "false",
+      "OTP_MCP_RPC_LOG_ENABLED": "true",
       "OTP_MCP_JQ_ENABLED": "false",
       "OTP_MCP_SUBSCHEMA_DEPTH": "1"
     }
