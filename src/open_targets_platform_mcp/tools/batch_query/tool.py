@@ -4,6 +4,7 @@ from importlib import resources
 from typing import Annotated, Any
 
 from fastmcp.tools import tool
+from pydantic import Field
 
 from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.query_result import BatchQueryResult
@@ -17,21 +18,41 @@ _DESCRIPTIONS = resources.files("open_targets_platform_mcp.tools.batch_query")
 async def batch_query_open_targets_graphql(
     query_string: Annotated[
         str,
-        "The GraphQL query string to execute for all variable sets.",
+        Field(
+            description="The GraphQL query string to execute for all variable sets.",
+            examples=[
+                "query TargetQuery($ensemblId: String!) { target(ensemblId: $ensemblId) "
+                "{ id approvedSymbol approvedName } }",
+            ],
+        ),
     ],
     variables_list: Annotated[
         list[dict[str, Any]],
-        "List of variable dictionaries, one per query execution.",
+        Field(
+            description="List of variable dictionaries, one per query execution.",
+            examples=[
+                [
+                    {"ensemblId": "ENSG00000139618"},
+                    {"ensemblId": "ENSG00000141510"},
+                ],
+            ],
+        ),
     ],
     key_field: Annotated[
         str,
-        "Variable field name to use as key in results mapping.",
+        Field(
+            description="Variable field name to use as key in results mapping.",
+            examples=["ensemblId"],
+        ),
     ],
     jq_filter: Annotated[
         str | None,
-        "Optional jq filter applied identically and individually to all query results."
-        "Always use null coalescing (`//`) to handle null or missing values gracefully, "
-        'for example: `// empty`, `// []`, `// {}`, `// ""`, or any other sensible default.',
+        Field(
+            description="Optional jq filter applied identically and individually to all query results."
+            "Always use null coalescing (`//`) to handle null or missing values gracefully, "
+            'for example: `// empty`, `// []`, `// {}`, `// ""`, or any other sensible default.',
+            examples=[".target.approvedSymbol // empty"],
+        ),
     ] = None,
     *,
     executor: GraphQLTransportService = Inject(),

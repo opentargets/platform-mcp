@@ -754,13 +754,16 @@
                 return value;
             }
 
-            function setDefaultValue(control, schema) {
-                const value = schema.default;
+            function setInitialValue(control, schema, kind) {
+                const examples = Array.isArray(schema.examples) ? schema.examples : [];
+                const value = examples.length > 0 ? examples[0] : schema.default;
                 if (value === undefined || value === null) {
                     return;
                 }
                 if (control.type === "checkbox") {
                     control.checked = Boolean(value);
+                } else if (kind === "lines" && Array.isArray(value)) {
+                    control.value = value.map((item) => String(item)).join("\n");
                 } else if (typeof value === "object") {
                     control.value = JSON.stringify(value, null, 2);
                 } else {
@@ -871,7 +874,7 @@
                 control.dataset.kind = kind;
                 control.dataset.required = String(isRequired);
                 control.dataset.fieldLabel = name;
-                setDefaultValue(control, schema);
+                setInitialValue(control, schema, kind);
                 field.appendChild(control);
                 return field;
             }

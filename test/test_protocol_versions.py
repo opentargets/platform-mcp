@@ -309,6 +309,12 @@ class TestHomepage:
                 assert tool["description"]
                 assert tool["inputSchema"]["type"] == "object"
                 assert isinstance(tool["inputSchema"]["properties"], dict)
+            query_props = tools["query_open_targets_graphql"]["inputSchema"]["properties"]
+            assert query_props["query_string"]["examples"]
+            assert query_props["variables"]["examples"]
+            batch_props = tools["batch_query_open_targets_graphql"]["inputSchema"]["properties"]
+            assert batch_props["variables_list"]["examples"]
+            assert batch_props["key_field"]["examples"]
 
 
 async def test_jq_modes_build_distinct_wires_in_one_process(di_container: Container) -> None:

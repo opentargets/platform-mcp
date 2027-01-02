@@ -4,6 +4,7 @@ from importlib import resources
 from typing import Annotated, Any
 
 from fastmcp.tools import tool
+from pydantic import Field
 
 from open_targets_platform_mcp.di import Inject
 from open_targets_platform_mcp.model.query_result import QueryResult
@@ -16,17 +17,29 @@ _DESCRIPTIONS = resources.files("open_targets_platform_mcp.tools.query")
 async def query_open_targets_graphql(
     query_string: Annotated[
         str,
-        "GraphQL query string starting with 'query' keyword.",
+        Field(
+            description="GraphQL query string starting with 'query' keyword.",
+            examples=[
+                "query TargetQuery($ensemblId: String!) { target(ensemblId: $ensemblId) "
+                "{ id approvedSymbol approvedName } }",
+            ],
+        ),
     ],
     variables: Annotated[
         dict[str, Any] | None,
-        "Optional dict or JSON string with query variables.",
+        Field(
+            description="Optional dict or JSON string with query variables.",
+            examples=[{"ensemblId": "ENSG00000139618"}],
+        ),
     ] = None,
     jq_filter: Annotated[
         str | None,
-        "Optional jq filter to pre-filter the JSON response server-side. "
-        "Always use null coalescing (`//`) to handle null or missing values gracefully, "
-        'for example: `// empty`, `// []`, `// {}`, `// ""`, or any other sensible default.',
+        Field(
+            description="Optional jq filter to pre-filter the JSON response server-side. "
+            "Always use null coalescing (`//`) to handle null or missing values gracefully, "
+            'for example: `// empty`, `// []`, `// {}`, `// ""`, or any other sensible default.',
+            examples=[".target.approvedSymbol // empty"],
+        ),
     ] = None,
     *,
     executor: GraphQLTransportService = Inject(),
