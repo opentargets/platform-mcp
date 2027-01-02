@@ -165,6 +165,16 @@ class _LoggingFastMCP(FastMCP[dict[str, object]]):
         self._mcp_server.middleware.insert(0, middleware)
 
 
+def _embed_json_in_html(value: object) -> str:
+    """Serialize a value as HTML-safe JSON for an inline script element."""
+    return (
+        json.dumps(value, separators=(",", ":"))
+        .replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
+
+
 def _configure_logger(*, enabled: bool, encoder: JsonEncoder) -> None:
     """Install the stdout structured handler on the named logger."""
     log = logging.getLogger(LOGGER_NAME)
@@ -280,13 +290,7 @@ def create_server(container: Container | None = None, settings: Settings | None 
                 for tool_info in tools
             ],
         }
-        bootstrap_json = (
-            json.dumps(bootstrap, separators=(",", ":"))
-            .replace("&", "\\u0026")
-            .replace("<", "\\u003c")
-            .replace(">", "\\u003e")
-        )
-        html_content = template_content.replace("{{ bootstrap_json }}", bootstrap_json)
+        html_content = template_content.replace("{{ bootstrap_json }}", _embed_json_in_html(bootstrap))
         return HTMLResponse(content=html_content)
 
     @mcp.custom_route("/health", methods=["GET"])

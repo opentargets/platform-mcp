@@ -553,10 +553,6 @@
             overflow: auto;
         }
 
-        .result-body[hidden] {
-            display: none;
-        }
-
         .references-list {
             list-style: none;
             padding: 0;
@@ -1033,7 +1029,7 @@
                 const addButton = makeElement("button", "add-item-button", "Add item");
                 addButton.type = "button";
                 addButton.setAttribute("aria-label", `Add ${name} item`);
-                const itemSchema = schema.items || {};
+                const itemSchema = resolveSchema(schema.items || {});
                 const itemType = schemaType(itemSchema);
                 const entries = [];
 
@@ -1275,7 +1271,6 @@
                 const field = makeElement("div", "field");
                 const inputId = `tool-field-${nextFieldId++}`;
                 const label = document.createElement("label");
-                label.htmlFor = inputId;
                 label.textContent = name;
                 if (isRequired) {
                     label.appendChild(makeElement("span", "required-mark", "*"));
@@ -1288,8 +1283,13 @@
 
                 const initialValue = firstInitialValue(schema, overrideInitial);
                 const editor = createEditor(schema, name, initialValue, isRequired);
-                editor.element.id = inputId;
-                if (["INPUT", "TEXTAREA", "SELECT"].includes(editor.element.tagName)) {
+                const isDirectControl = ["INPUT", "TEXTAREA", "SELECT"].includes(editor.element.tagName);
+                const focusControl = isDirectControl ? editor.element : editor.element.querySelector("input, textarea, select");
+                if (focusControl) {
+                    focusControl.id = inputId;
+                    label.htmlFor = inputId;
+                }
+                if (isDirectControl) {
                     editor.element.name = name;
                 }
                 if (editor.wide) {
@@ -1321,9 +1321,9 @@
                 return value;
             }
 
-            function collectArguments(form) {
+            function collectArguments(fieldReaders) {
                 const args = {};
-                for (const field of form._fieldReaders) {
+                for (const field of fieldReaders) {
                     const value = readField(field);
                     if (value !== undefined) {
                         args[field.name] = value;
@@ -1378,7 +1378,6 @@
                 const requiredFields = new Set(Array.isArray(schema.required) ? schema.required : []);
                 const fieldsGrid = makeElement("div", "fields-grid");
                 const fieldReaders = [];
-                form._fieldReaders = fieldReaders;
 
                 const propertyNames = Object.keys(properties);
                 if (propertyNames.length === 0) {
@@ -1422,7 +1421,7 @@
                     event.preventDefault();
                     let args;
                     try {
-                        args = collectArguments(form);
+                        args = collectArguments(fieldReaders);
                     } catch (error) {
                         setResult(resultPanel, "error", "Invalid input", error instanceof Error ? error.message : String(error));
                         return;
@@ -1446,7 +1445,7 @@
                 });
 
                 resetButton.addEventListener("click", () => {
-                    for (const field of form._fieldReaders) {
+                    for (const field of fieldReaders) {
                         field.reset();
                     }
                     resultPanel.hidden = true;
