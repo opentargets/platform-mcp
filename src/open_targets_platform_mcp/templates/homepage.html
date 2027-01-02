@@ -331,6 +331,124 @@
             font-size: 0.9rem;
         }
 
+        .array-editor,
+        .object-editor {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+            width: 100%;
+        }
+
+        .array-items,
+        .object-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+
+        .array-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface-subtle);
+        }
+
+        .array-item-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            width: 100%;
+        }
+
+        .array-item-title {
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .array-item-editor {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            gap: 0.55rem;
+            min-width: 0;
+            width: 100%;
+        }
+
+        .key-value-row {
+            display: grid;
+            grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) auto;
+            align-items: end;
+            gap: 0.55rem;
+        }
+
+        .field .key-value-cell {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            min-width: 0;
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .key-value-actions {
+            display: flex;
+            align-items: center;
+            align-self: end;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .key-value-actions .remove-item-button,
+        .object-editor > .add-item-button {
+            min-height: 2.7rem;
+        }
+
+        .add-item-button,
+        .remove-item-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.25rem;
+            background: var(--surface);
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: 600;
+            line-height: 1;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .add-item-button {
+            align-self: flex-start;
+            color: var(--accent-dark);
+            border: 1px solid var(--border);
+            padding: 0 0.65rem;
+        }
+
+        .add-item-button:hover {
+            border-color: var(--accent);
+            background: #eef6fc;
+        }
+
+        .remove-item-button {
+            flex-shrink: 0;
+            color: var(--error);
+            border: 1px solid #e5b7b2;
+            padding: 0 0.6rem;
+        }
+
+        .remove-item-button:hover {
+            background: var(--error-bg);
+        }
+
         .actions {
             display: flex;
             align-items: center;
@@ -378,6 +496,8 @@
         }
 
         .copy-button:focus-visible,
+        .add-item-button:focus-visible,
+        .remove-item-button:focus-visible,
         .try-button:focus-visible,
         .secondary-button:focus-visible,
         .execute-button:focus-visible {
@@ -497,6 +617,15 @@
 
             .tool-title {
                 font-size: 0.92rem;
+            }
+
+            .key-value-row {
+                grid-template-columns: 1fr;
+            }
+
+            .key-value-actions {
+                justify-content: flex-start;
+                justify-self: start;
             }
         }
     </style>
@@ -677,6 +806,14 @@
                 return element;
             }
 
+            function briefDescription(description) {
+                if (!description) {
+                    return "No description available.";
+                }
+                const period = description.indexOf(".");
+                return period === -1 ? description : description.slice(0, period + 1);
+            }
+
             function appendWrappedName(element, name) {
                 const parts = name.split("_");
                 parts.forEach((part, index) => {
@@ -719,17 +856,9 @@
                 return "json";
             }
 
-            function briefDescription(description) {
-                if (!description) {
-                    return "No description available.";
-                }
-                const period = description.indexOf(".");
-                return period === -1 ? description : description.slice(0, period + 1);
-            }
-
             function looksLongText(name, description) {
                 const hint = `${name} ${description || ""}`.toLowerCase();
-                return hint.includes("query") || hint.includes("filter") || hint.includes("graphql");
+                return hint.includes("query") || hint.includes("graphql");
             }
 
             function isNumericType(type) {
@@ -754,195 +883,450 @@
                 return value;
             }
 
-            function setInitialValue(control, schema, kind) {
-                const examples = Array.isArray(schema.examples) ? schema.examples : [];
-                const value = examples.length > 0 ? examples[0] : schema.default;
-                if (value === undefined || value === null) {
-                    return;
+            function parseLooseScalar(raw) {
+                if (raw === "") {
+                    return "";
                 }
-                if (control.type === "checkbox") {
-                    control.checked = Boolean(value);
-                } else if (kind === "lines" && Array.isArray(value)) {
-                    control.value = value.map((item) => String(item)).join("\n");
-                } else if (typeof value === "object") {
-                    control.value = JSON.stringify(value, null, 2);
-                } else {
-                    control.value = String(value);
+                try {
+                    return JSON.parse(raw);
+                } catch (_error) {
+                    return raw;
                 }
             }
 
-            function createField(tool, name, rawSchema, isRequired) {
-                const schema = resolveSchema(rawSchema);
+            function valueToText(value) {
+                if (typeof value === "object" && value !== null) {
+                    return JSON.stringify(value, null, 2);
+                }
+                return String(value);
+            }
+
+            function firstInitialValue(schema, overrideValue) {
+                if (overrideValue !== undefined) {
+                    return overrideValue;
+                }
+                if (Array.isArray(schema.examples) && schema.examples.length > 0) {
+                    return schema.examples[0];
+                }
+                return schema.default;
+            }
+
+            function isMissingValue(value) {
+                if (value === undefined || value === null || value === "") {
+                    return true;
+                }
+                if (Array.isArray(value) && value.length === 0) {
+                    return true;
+                }
+                return typeof value === "object" && Object.keys(value).length === 0;
+            }
+
+            function createEnumEditor(schema, initialValue) {
+                const control = document.createElement("select");
                 const type = schemaType(schema);
+                const hasInitial = initialValue !== undefined && initialValue !== null;
+                const blank = document.createElement("option");
+                blank.value = "";
+                blank.textContent = hasInitial ? "Not set" : "Select a value...";
+                control.appendChild(blank);
+                for (const optionValue of schema.enum) {
+                    const option = document.createElement("option");
+                    option.value = String(optionValue);
+                    option.textContent = String(optionValue);
+                    control.appendChild(option);
+                }
+                if (hasInitial) {
+                    control.value = String(initialValue);
+                }
+                return {
+                    element: control,
+                    wide: false,
+                    read() {
+                        if (control.value === "") {
+                            return undefined;
+                        }
+                        return convertScalar(control.value, type);
+                    },
+                    reset() {
+                        control.value = "";
+                    },
+                };
+            }
+
+            function createBooleanEditor(initialValue) {
+                const control = document.createElement("input");
+                control.type = "checkbox";
+                control.checked = Boolean(initialValue);
+                return {
+                    element: control,
+                    wide: false,
+                    read() {
+                        return control.checked;
+                    },
+                    reset() {
+                        control.checked = false;
+                    },
+                };
+            }
+
+            function createNumberEditor(schema, type, initialValue) {
+                const control = document.createElement("input");
+                control.type = "number";
+                control.step = type === "integer" ? "1" : "any";
+                control.placeholder = type === "integer" ? "Integer" : "Number";
+                if (schema.minimum !== undefined) {
+                    control.min = String(schema.minimum);
+                }
+                if (schema.maximum !== undefined) {
+                    control.max = String(schema.maximum);
+                }
+                if (initialValue !== undefined && initialValue !== null) {
+                    control.value = String(initialValue);
+                }
+                return {
+                    element: control,
+                    wide: false,
+                    read() {
+                        if (control.value.trim() === "") {
+                            return undefined;
+                        }
+                        return convertScalar(control.value, type);
+                    },
+                    reset() {
+                        control.value = "";
+                    },
+                };
+            }
+
+            function createStringEditor(schema, name, initialValue, allowMultiline) {
+                const useTextarea = allowMultiline && looksLongText(name, schema.description);
+                const control = document.createElement(useTextarea ? "textarea" : "input");
+                if (useTextarea) {
+                    control.rows = 3;
+                    control.classList.add("code-input");
+                    control.placeholder = "Enter value";
+                } else {
+                    control.type = "text";
+                    control.placeholder = "Enter value";
+                }
+                if (initialValue !== undefined && initialValue !== null) {
+                    control.value = valueToText(initialValue);
+                }
+                return {
+                    element: control,
+                    wide: useTextarea,
+                    read() {
+                        if (control.value.trim() === "") {
+                            return undefined;
+                        }
+                        return control.value;
+                    },
+                    reset() {
+                        control.value = "";
+                    },
+                };
+            }
+
+            function createArrayEditor(schema, name, initialValue, isRequired) {
+                const wrapper = makeElement("div", "array-editor");
+                const itemsWrap = makeElement("div", "array-items");
+                const addButton = makeElement("button", "add-item-button", "Add item");
+                addButton.type = "button";
+                addButton.setAttribute("aria-label", `Add ${name} item`);
+                const itemSchema = schema.items || {};
+                const itemType = schemaType(itemSchema);
+                const entries = [];
+
+                function updateLabels() {
+                    entries.forEach((entry, index) => {
+                        if (entry.titleElement) {
+                            entry.titleElement.textContent = `Item ${index + 1}`;
+                        }
+                    });
+                }
+
+                function addItem(value) {
+                    const row = makeElement("div", "array-item");
+                    const editorWrap = makeElement("div", "array-item-editor");
+                    let editor;
+                    if (itemType === "object") {
+                        editor = createObjectEditor(itemSchema, value, false);
+                    } else if (itemType === "array") {
+                        editor = createArrayEditor(itemSchema, name, value, false);
+                    } else {
+                        editor = createScalarEditor(itemSchema, name, value, false);
+                    }
+                    editorWrap.appendChild(editor.element);
+                    const removeButton = makeElement("button", "remove-item-button", "Remove item");
+                    removeButton.type = "button";
+                    removeButton.setAttribute("aria-label", `Remove ${name} item`);
+                    const entry = { row, editor, titleElement: null };
+                    removeButton.addEventListener("click", () => {
+                        const index = entries.indexOf(entry);
+                        if (index !== -1) {
+                            entries.splice(index, 1);
+                        }
+                        row.remove();
+                        updateLabels();
+                    });
+                    const itemHeader = makeElement("div", "array-item-header");
+                    entry.titleElement = makeElement("span", "array-item-title");
+                    itemHeader.appendChild(entry.titleElement);
+                    itemHeader.appendChild(removeButton);
+                    row.appendChild(itemHeader);
+                    row.appendChild(editorWrap);
+                    entries.push(entry);
+                    itemsWrap.appendChild(row);
+                    updateLabels();
+                }
+
+                addButton.addEventListener("click", () => {
+                    addItem(undefined);
+                });
+
+                const initialItems = Array.isArray(initialValue) ? initialValue : [];
+                if (initialItems.length > 0) {
+                    for (const item of initialItems) {
+                        addItem(item);
+                    }
+                } else if (isRequired) {
+                    addItem(undefined);
+                }
+
+                wrapper.appendChild(itemsWrap);
+                wrapper.appendChild(addButton);
+                return {
+                    element: wrapper,
+                    wide: true,
+                    read() {
+                        const values = [];
+                        for (const entry of entries) {
+                            const value = entry.editor.read();
+                            if (!isMissingValue(value)) {
+                                values.push(value);
+                            }
+                        }
+                        return values;
+                    },
+                    reset() {
+                        for (const entry of entries) {
+                            entry.row.remove();
+                        }
+                        entries.length = 0;
+                    },
+                };
+            }
+
+            function createObjectEditor(schema, initialValue, isRequired) {
+                const properties = schema.properties && typeof schema.properties === "object" ? schema.properties : null;
+                const propertyNames = properties ? Object.keys(properties) : [];
+                if (propertyNames.length > 0) {
+                    const wrapper = makeElement("div", "object-editor");
+                    const requiredSet = new Set(Array.isArray(schema.required) ? schema.required : []);
+                    const fields = [];
+                    for (const propertyName of propertyNames) {
+                        const initial = initialValue && typeof initialValue === "object" ? initialValue[propertyName] : undefined;
+                        const field = createField(propertyName, properties[propertyName], requiredSet.has(propertyName), initial);
+                        wrapper.appendChild(field.element);
+                        fields.push(field);
+                    }
+                    return {
+                        element: wrapper,
+                        wide: true,
+                        read() {
+                            const value = {};
+                            let hasValue = false;
+                            for (const field of fields) {
+                                const fieldValue = readField(field);
+                                if (fieldValue !== undefined) {
+                                    value[field.name] = fieldValue;
+                                    hasValue = true;
+                                }
+                            }
+                            return hasValue ? value : undefined;
+                        },
+                        reset() {
+                            for (const field of fields) {
+                                field.reset();
+                            }
+                        },
+                    };
+                }
+
+                const wrapper = makeElement("div", "object-editor");
+                const rowsWrap = makeElement("div", "object-rows");
+                const addButton = makeElement("button", "add-item-button", "Add property");
+                addButton.type = "button";
+                const entries = [];
+
+                function addRow(keyValue, valueValue) {
+                    const row = makeElement("div", "key-value-row");
+                    const keyCell = makeElement("label", "key-value-cell");
+                    keyCell.appendChild(makeElement("span", "", "Key"));
+                    const keyInput = document.createElement("input");
+                    keyInput.type = "text";
+                    keyInput.placeholder = "Property name";
+                    keyInput.setAttribute("aria-label", "Property name");
+                    keyInput.value = keyValue || "";
+                    keyCell.appendChild(keyInput);
+
+                    const valueCell = makeElement("label", "key-value-cell");
+                    valueCell.appendChild(makeElement("span", "", "Value"));
+                    const valueInput = document.createElement("input");
+                    valueInput.type = "text";
+                    valueInput.placeholder = "Value";
+                    valueInput.setAttribute("aria-label", "Property value");
+                    valueInput.value = valueValue === undefined ? "" : valueToText(valueValue);
+                    valueCell.appendChild(valueInput);
+
+                    const actionsCell = makeElement("div", "key-value-actions");
+                    const removeButton = makeElement("button", "remove-item-button", "Remove property");
+                    removeButton.type = "button";
+                    removeButton.setAttribute("aria-label", "Remove property");
+                    actionsCell.appendChild(removeButton);
+                    const entry = { row, keyInput, valueInput, actionsCell };
+                    removeButton.addEventListener("click", () => {
+                        const index = entries.indexOf(entry);
+                        if (index !== -1) {
+                            entries.splice(index, 1);
+                        }
+                        row.remove();
+                    });
+                    row.appendChild(keyCell);
+                    row.appendChild(valueCell);
+                    row.appendChild(actionsCell);
+                    entries.push(entry);
+                    rowsWrap.appendChild(row);
+                }
+
+                addButton.addEventListener("click", () => {
+                    addRow("", "");
+                });
+
+                if (initialValue && typeof initialValue === "object" && !Array.isArray(initialValue)) {
+                    for (const [key, value] of Object.entries(initialValue)) {
+                        addRow(key, value);
+                    }
+                } else if (isRequired) {
+                    addRow("", "");
+                }
+
+                wrapper.appendChild(rowsWrap);
+                wrapper.appendChild(addButton);
+                return {
+                    element: wrapper,
+                    wide: true,
+                    read() {
+                        const value = {};
+                        let hasValue = false;
+                        for (const entry of entries) {
+                            const key = entry.keyInput.value.trim();
+                            const rawValue = entry.valueInput.value;
+                            if (key === "" && rawValue.trim() === "") {
+                                continue;
+                            }
+                            if (key === "") {
+                                throw new Error("Property names cannot be empty.");
+                            }
+                            value[key] = parseLooseScalar(rawValue);
+                            hasValue = true;
+                        }
+                        return hasValue ? value : undefined;
+                    },
+                    reset() {
+                        for (const entry of entries) {
+                            entry.row.remove();
+                        }
+                        entries.length = 0;
+                    },
+                };
+            }
+
+            function createScalarEditor(schema, name, initialValue, allowMultiline) {
+                if (Array.isArray(schema.enum) && schema.enum.length > 0) {
+                    return createEnumEditor(schema, initialValue);
+                }
+                const type = schemaType(schema);
+                if (type === "boolean") {
+                    return createBooleanEditor(initialValue);
+                }
+                if (isNumericType(type)) {
+                    return createNumberEditor(schema, type, initialValue);
+                }
+                return createStringEditor(schema, name, initialValue, allowMultiline);
+            }
+
+            function createEditor(schema, name, initialValue, isRequired) {
+                const type = schemaType(schema);
+                if (Array.isArray(schema.enum) && schema.enum.length > 0) {
+                    return createEnumEditor(schema, initialValue);
+                }
+                if (type === "array") {
+                    return createArrayEditor(schema, name, initialValue, isRequired);
+                }
+                if (type === "object") {
+                    return createObjectEditor(schema, initialValue, isRequired);
+                }
+                return createScalarEditor(schema, name, initialValue, true);
+            }
+
+            function createField(name, rawSchema, isRequired, overrideInitial) {
+                const schema = resolveSchema(rawSchema);
                 const field = makeElement("div", "field");
                 const inputId = `tool-field-${nextFieldId++}`;
                 const label = document.createElement("label");
                 label.htmlFor = inputId;
                 label.textContent = name;
                 if (isRequired) {
-                    const mark = makeElement("span", "required-mark", "*");
-                    label.appendChild(mark);
+                    label.appendChild(makeElement("span", "required-mark", "*"));
                 }
                 field.appendChild(label);
 
-                const description = schema.description;
-                if (description) {
-                    field.appendChild(makeElement("p", "field-help", description));
+                if (schema.description) {
+                    field.appendChild(makeElement("p", "field-help", schema.description));
                 }
 
-                let control;
-                let kind;
-
-                if (Array.isArray(schema.enum) && schema.enum.length > 0) {
-                    control = document.createElement("select");
-                    control.dataset.valueType = type;
-                    kind = "enum";
-                    if (!isRequired || schema.default === undefined) {
-                        const blank = document.createElement("option");
-                        blank.value = "";
-                        blank.textContent = isRequired ? "Select a value..." : "Not set";
-                        control.appendChild(blank);
-                    }
-                    for (const optionValue of schema.enum) {
-                        const option = document.createElement("option");
-                        option.value = String(optionValue);
-                        option.textContent = String(optionValue);
-                        control.appendChild(option);
-                    }
-                } else if (type === "boolean") {
-                    control = document.createElement("input");
-                    control.type = "checkbox";
-                    kind = "boolean";
-                } else if (isNumericType(type)) {
-                    control = document.createElement("input");
-                    control.type = "number";
-                    control.step = type === "integer" ? "1" : "any";
-                    if (schema.minimum !== undefined) {
-                        control.min = String(schema.minimum);
-                    }
-                    if (schema.maximum !== undefined) {
-                        control.max = String(schema.maximum);
-                    }
-                    kind = "number";
-                } else if (type === "array") {
-                    const items = schema.items || {};
-                    const itemType = schemaType(items);
-                    control = document.createElement("textarea");
-                    control.rows = 3;
-                    field.classList.add("field--wide");
-                    if (["string", "integer", "number"].includes(itemType)) {
-                        kind = "lines";
-                        control.dataset.itemType = itemType;
-                        control.dataset.minItems = String(schema.minItems ?? "");
-                        control.placeholder = "One value per line";
-                        if (schema.description) {
-                            control.setAttribute("aria-describedby", `${inputId}-hint`);
-                        }
-                        const hint = makeElement("p", "field-help", "One value per line.");
-                        hint.id = `${inputId}-hint`;
-                        field.appendChild(hint);
-                    } else {
-                        kind = "json";
-                        control.dataset.jsonType = "array";
-                        control.classList.add("code-input");
-                        control.placeholder = "[]";
-                    }
-                } else if (type === "object") {
-                    control = document.createElement("textarea");
-                    control.rows = 3;
-                    kind = "json";
-                    control.dataset.jsonType = "object";
-                    control.classList.add("code-input");
-                    control.placeholder = "{}";
-                    field.classList.add("field--wide");
-                } else {
-                    if (looksLongText(name, description)) {
-                        control = document.createElement("textarea");
-                        control.rows = 3;
-                        control.classList.add("code-input");
-                        field.classList.add("field--wide");
-                    } else {
-                        control = document.createElement("input");
-                        control.type = "text";
-                    }
-                    kind = "string";
+                const initialValue = firstInitialValue(schema, overrideInitial);
+                const editor = createEditor(schema, name, initialValue, isRequired);
+                editor.element.id = inputId;
+                if (["INPUT", "TEXTAREA", "SELECT"].includes(editor.element.tagName)) {
+                    editor.element.name = name;
                 }
+                if (editor.wide) {
+                    field.classList.add("field--wide");
+                }
+                field.appendChild(editor.element);
 
-                control.id = inputId;
-                control.name = name;
-                control.dataset.fieldName = name;
-                control.dataset.kind = kind;
-                control.dataset.required = String(isRequired);
-                control.dataset.fieldLabel = name;
-                setInitialValue(control, schema, kind);
-                field.appendChild(control);
-                return field;
+                return {
+                    element: field,
+                    name,
+                    required: isRequired,
+                    minItems: typeof schema.minItems === "number" ? schema.minItems : 0,
+                    readRaw: () => editor.read(),
+                    reset: () => editor.reset(),
+                };
+            }
+
+            function readField(field) {
+                const value = field.readRaw();
+                if (isMissingValue(value)) {
+                    if (field.required) {
+                        throw new Error(`${field.name} is required.`);
+                    }
+                    return undefined;
+                }
+                if (Array.isArray(value) && field.minItems > 0 && value.length < field.minItems) {
+                    throw new Error(`${field.name} requires at least ${field.minItems} value(s).`);
+                }
+                return value;
             }
 
             function collectArguments(form) {
                 const args = {};
-                for (const control of form.querySelectorAll("[data-field-name]")) {
-                    const name = control.dataset.fieldName;
-                    const kind = control.dataset.kind;
-                    const required = control.dataset.required === "true";
-                    const label = control.dataset.fieldLabel || name;
-
-                    if (kind === "boolean") {
-                        args[name] = control.checked;
-                        continue;
-                    }
-
-                    const raw = control.value;
-
-                    if (kind === "enum") {
-                        if (raw === "") {
-                            if (required) {
-                                throw new Error(`${label} is required.`);
-                            }
-                            continue;
-                        }
-                        args[name] = convertScalar(raw, control.dataset.valueType);
-                        continue;
-                    }
-
-                    if (raw.trim() === "") {
-                        if (required) {
-                            throw new Error(`${label} is required.`);
-                        }
-                        continue;
-                    }
-
-                    if (kind === "string") {
-                        args[name] = raw;
-                    } else if (kind === "number") {
-                        args[name] = convertScalar(raw, control.step === "1" ? "integer" : "number");
-                    } else if (kind === "lines") {
-                        const lines = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-                        if (lines.length === 0) {
-                            if (required) {
-                                throw new Error(`${label} is required.`);
-                            }
-                            continue;
-                        }
-                        const minItems = Number(control.dataset.minItems || 0);
-                        if (minItems > 0 && lines.length < minItems) {
-                            throw new Error(`${label} requires at least ${minItems} value(s).`);
-                        }
-                        args[name] = lines.map((line) => convertScalar(line, control.dataset.itemType));
-                    } else if (kind === "json") {
-                        let parsed;
-                        try {
-                            parsed = JSON.parse(raw);
-                        } catch (_error) {
-                            throw new Error(`${label} must be valid JSON.`);
-                        }
-                        if (control.dataset.jsonType === "object" && (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))) {
-                            throw new Error(`${label} must be a JSON object.`);
-                        }
-                        if (control.dataset.jsonType === "array" && !Array.isArray(parsed)) {
-                            throw new Error(`${label} must be a JSON array.`);
-                        }
-                        args[name] = parsed;
+                for (const field of form._fieldReaders) {
+                    const value = readField(field);
+                    if (value !== undefined) {
+                        args[field.name] = value;
                     }
                 }
                 return args;
@@ -988,19 +1372,27 @@
                 form.hidden = true;
                 tryButton.setAttribute("aria-controls", form.id);
                 tryButton.setAttribute("aria-expanded", "false");
+
                 const schema = tool.inputSchema || {};
                 const properties = schema.properties || {};
                 const requiredFields = new Set(Array.isArray(schema.required) ? schema.required : []);
                 const fieldsGrid = makeElement("div", "fields-grid");
+                const fieldReaders = [];
+                form._fieldReaders = fieldReaders;
 
                 const propertyNames = Object.keys(properties);
                 if (propertyNames.length === 0) {
                     fieldsGrid.appendChild(makeElement("p", "empty-schema", "This tool takes no arguments."));
                 } else {
                     for (const propertyName of propertyNames) {
-                        fieldsGrid.appendChild(
-                            createField(tool, propertyName, properties[propertyName], requiredFields.has(propertyName)),
+                        const field = createField(
+                            propertyName,
+                            properties[propertyName],
+                            requiredFields.has(propertyName),
+                            undefined,
                         );
+                        fieldsGrid.appendChild(field.element);
+                        fieldReaders.push(field);
                     }
                 }
                 form.appendChild(fieldsGrid);
@@ -1054,11 +1446,8 @@
                 });
 
                 resetButton.addEventListener("click", () => {
-                    form.reset();
-                    for (const control of form.querySelectorAll("[data-field-name]")) {
-                        if (control.type !== "checkbox") {
-                            control.value = "";
-                        }
+                    for (const field of form._fieldReaders) {
+                        field.reset();
                     }
                     resultPanel.hidden = true;
                 });
