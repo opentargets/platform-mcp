@@ -11,6 +11,7 @@ The server must serve both MCP protocol eras from the same endpoint:
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
@@ -287,14 +288,27 @@ class TestRateLimitingExemptions:
 
 
 class TestHomepage:
-    async def test_homepage_lists_every_discovered_tool(self, http_app: Starlette) -> None:
-        """The homepage renders one row per discovered tool."""
+    async def test_homepage_embeds_bootstrap_for_every_discovered_tool(self, http_app: Starlette) -> None:
+        """The homepage embeds one bootstrap payload with the tool schemas."""
         async with _serve(http_app) as http_client:
             response = await http_client.get("/")
             assert response.is_success
-            assert response.text.count('class="tool-name"') == len(EXPECTED_TOOLS)
-            for name in EXPECTED_TOOLS:
-                assert f'<td class="tool-name">{name}</td>' in response.text
+            assert "{{ bootstrap_json }}" not in response.text
+            match = re.search(
+                r'<script id="bootstrap" type="application/json">(.*?)</script>',
+                response.text,
+                re.DOTALL,
+            )
+            assert match is not None
+            bootstrap = json.loads(match.group(1))
+            assert bootstrap["mcp_url"].endswith("/mcp")
+            assert bootstrap["mcp_protocol_version"] == MODERN
+            tools = {tool["name"]: tool for tool in bootstrap["tools"]}
+            assert set(tools) == EXPECTED_TOOLS
+            for tool in tools.values():
+                assert tool["description"]
+                assert tool["inputSchema"]["type"] == "object"
+                assert isinstance(tool["inputSchema"]["properties"], dict)
 
 
 async def test_jq_modes_build_distinct_wires_in_one_process(di_container: Container) -> None:

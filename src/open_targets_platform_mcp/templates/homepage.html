@@ -4,27 +4,47 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Open Targets Platform MCP Server</title>
+    <link id="favicon" rel="icon" type="image/png">
     <style>
+        :root {
+            --accent: #3489ca;
+            --accent-dark: #246fa6;
+            --ink: #25323d;
+            --muted: #5c6b78;
+            --border: #dce4eb;
+            --surface: #ffffff;
+            --surface-subtle: #f7f9fb;
+            --code-bg: #f3f6f9;
+            --error: #a61b1b;
+            --error-bg: #fff6f5;
+            --success: #156c39;
+            --success-bg: #f4fbf6;
+        }
+
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
 
+        [hidden] {
+            display: none !important;
+        }
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             line-height: 1.6;
-            color: #2e2e2e;
-            background: #ffffff;
+            color: var(--ink);
+            background: var(--surface);
             min-height: 100vh;
         }
 
         .header {
-            background: #ffffff;
-            color: #2e2e2e;
+            background: var(--surface);
+            color: var(--ink);
             padding: 2rem 1rem;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            border-bottom: 3px solid #3489ca;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+            border-bottom: 3px solid var(--accent);
         }
 
         .header-content {
@@ -53,99 +73,368 @@
 
         .header p {
             font-size: 1rem;
-            color: #666;
+            color: var(--muted);
             font-weight: 300;
         }
 
         .container {
             max-width: 1200px;
             margin: 0 auto;
-            padding: 3rem 1rem;
+            padding: 2.5rem 1rem 3rem;
         }
 
         .section {
-            margin-bottom: 3rem;
+            margin-bottom: 2.5rem;
         }
 
         .section h2 {
-            color: #2e2e2e;
+            color: var(--ink);
             font-size: 1.5rem;
-            margin-bottom: 1.5rem;
+            margin-bottom: 1rem;
             font-weight: 500;
-            border-bottom: 1px solid #e0e0e0;
+            border-bottom: 1px solid #e5ebf0;
             padding-bottom: 0.75rem;
         }
 
         .section p {
-            color: #555;
+            color: var(--muted);
             margin-bottom: 1rem;
             line-height: 1.7;
         }
 
         .section a {
-            color: #3489ca;
+            color: var(--accent);
             text-decoration: none;
             border-bottom: 1px solid transparent;
             transition: border-bottom-color 0.2s;
         }
 
         .section a:hover {
-            border-bottom-color: #3489ca;
+            border-bottom-color: var(--accent);
         }
 
         .info-box {
-            background: #f9f9f9;
-            border: 1px solid #e0e0e0;
-            border-left: 3px solid #3489ca;
-            padding: 1.5rem;
-            margin: 2rem 0;
-            border-radius: 4px;
+            background: var(--surface-subtle);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent);
+            padding: 1.25rem 1.5rem;
+            margin: 0 0 2.5rem;
+            border-radius: 6px;
         }
 
         .info-box p {
-            margin: 0.5rem 0;
-            color: #555;
+            margin: 0.35rem 0;
+            color: var(--muted);
         }
 
         .info-box code {
-            background: #ffffff;
-            padding: 0.3rem 0.6rem;
-            border-radius: 3px;
-            border: 1px solid #e0e0e0;
+            background: var(--surface);
+            padding: 0.25rem 0.55rem;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            color: var(--ink);
             font-family: 'Monaco', 'Courier New', monospace;
-            color: #2e2e2e;
             font-size: 0.9em;
-        }
-
-        .copy-button {
-            background: #3489ca;
-            color: white;
-            border: none;
-            padding: 0.3rem 0.75rem;
-            border-radius: 3px;
-            cursor: pointer;
-            font-size: 0.9rem;
-            margin-left: 0.5rem;
-            transition: background 0.2s;
-        }
-
-        .copy-button:hover {
-            background: #2a6fa3;
-        }
-
-        .copy-button:active {
-            background: #1e5278;
+            word-break: break-all;
         }
 
         .endpoint-row {
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 0.5rem;
             margin-bottom: 0.75rem;
         }
 
-        .endpoint-row:last-of-type {
-            margin-bottom: 0.75rem;
+        .copy-button {
+            background: var(--surface);
+            color: var(--accent-dark);
+            border: 1px solid var(--accent);
+            padding: 0.3rem 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.88rem;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .copy-button:hover {
+            background: #eef6fc;
+        }
+
+        .try-button {
+            flex-shrink: 0;
+            background: var(--surface);
+            color: var(--accent-dark);
+            border: 1px solid var(--accent);
+            padding: 0.4rem 0.9rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.88rem;
+            font-weight: 600;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .try-button:hover {
+            background: #eef6fc;
+        }
+
+        .tool-intro {
+            margin-bottom: 1.5rem !important;
+        }
+
+        .tools-list {
+            display: grid;
+            gap: 1.25rem;
+        }
+
+        .tool-card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+            box-shadow: 0 1px 2px rgba(20, 40, 60, 0.04);
+            overflow: hidden;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .tool-card--open {
+            border-color: #a9cfe9;
+            box-shadow: 0 2px 8px rgba(20, 40, 60, 0.07);
+        }
+
+        .tool-card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1.15rem 1.35rem 0.9rem;
+            border-bottom: 1px solid var(--border);
+            background: #fbfcfd;
+        }
+
+        .tool-card--open .tool-card-header {
+            background: #f8fbfe;
+        }
+
+        .tool-card-heading {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .tool-title {
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--accent-dark);
+            margin-bottom: 0.35rem;
+            word-break: break-word;
+        }
+
+        .tool-description {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.94rem;
+            line-height: 1.55;
+        }
+
+        .tool-form {
+            padding: 1.15rem 1.35rem 1.35rem;
+        }
+
+        .fields-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1rem 1.25rem;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            min-width: 0;
+        }
+
+        .field--wide {
+            grid-column: 1 / -1;
+        }
+
+        .field label {
+            color: var(--ink);
+            font-size: 0.92rem;
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+        .required-mark {
+            color: var(--error);
+            margin-left: 0.2rem;
+        }
+
+        .field-help {
+            margin: 0 !important;
+            color: var(--muted);
+            font-size: 0.84rem;
+            line-height: 1.45;
+        }
+
+        .field input[type="text"],
+        .field input[type="number"],
+        .field textarea,
+        .field select {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 0.55rem 0.65rem;
+            color: var(--ink);
+            background: var(--surface);
+            font: inherit;
+            font-size: 0.92rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .field textarea {
+            min-height: 4.5rem;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .field textarea.code-input {
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 0.85rem;
+            background: var(--code-bg);
+        }
+
+        .field input:focus,
+        .field textarea:focus,
+        .field select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(52, 137, 202, 0.16);
+        }
+
+        .field input[type="checkbox"] {
+            width: 1.1rem;
+            height: 1.1rem;
+            accent-color: var(--accent);
+        }
+
+        .field-help code {
+            background: var(--code-bg);
+            border: 1px solid var(--border);
+            padding: 0.05rem 0.25rem;
+            border-radius: 3px;
+            font-size: 0.85em;
+        }
+
+        .empty-schema {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            margin-top: 1.1rem;
+        }
+
+        .execute-button,
+        .secondary-button {
+            width: 6.25rem;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-align: center;
+            transition: background 0.2s, border-color 0.2s, color 0.2s;
+        }
+
+        .execute-button {
+            background: var(--accent);
+            color: #ffffff;
+            border: 1px solid var(--accent);
+        }
+
+        .execute-button:hover:not(:disabled) {
+            background: var(--accent-dark);
+            border-color: var(--accent-dark);
+        }
+
+        .secondary-button {
+            background: var(--surface);
+            color: var(--accent-dark);
+            border: 1px solid var(--accent);
+        }
+
+        .secondary-button:hover {
+            background: #eef6fc;
+        }
+
+        .execute-button:disabled {
+            cursor: wait;
+            opacity: 0.65;
+        }
+
+        .copy-button:focus-visible,
+        .try-button:focus-visible,
+        .secondary-button:focus-visible,
+        .execute-button:focus-visible {
+            outline: 3px solid rgba(52, 137, 202, 0.35);
+            outline-offset: 2px;
+        }
+
+        .tool-result {
+            margin-top: 1rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface-subtle);
+            padding: 0.9rem 1rem;
+        }
+
+        .tool-result--success {
+            border-color: #b9dfc8;
+            background: var(--success-bg);
+        }
+
+        .tool-result--error {
+            border-color: #e5b7b2;
+            background: var(--error-bg);
+        }
+
+        .result-status {
+            margin: 0 0 0.45rem !important;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--muted);
+        }
+
+        .tool-result--success .result-status {
+            color: var(--success);
+        }
+
+        .tool-result--error .result-status {
+            color: var(--error);
+        }
+
+        .result-body {
+            margin: 0;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: var(--ink);
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 0.84rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            max-height: 28rem;
+            overflow: auto;
+        }
+
+        .result-body[hidden] {
+            display: none;
         }
 
         .references-list {
@@ -159,105 +448,27 @@
         }
 
         .references-list a {
-            color: #3489ca;
+            color: var(--accent);
             text-decoration: none;
             border-bottom: 1px solid transparent;
             transition: border-bottom-color 0.2s;
         }
 
         .references-list a:hover {
-            border-bottom-color: #3489ca;
-        }
-
-        .tools-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 1.5rem;
-            background: white;
-            border: 1px solid #e0e0e0;
-            border-radius: 4px;
-            overflow: hidden;
-        }
-
-        .tools-table thead {
-            background: #f9f9f9;
-            color: #2e2e2e;
-            border-bottom: 2px solid #e0e0e0;
-        }
-
-        .tools-table th {
-            padding: 1rem;
-            text-align: left;
-            font-weight: 600;
-            font-size: 0.95rem;
-        }
-
-        .tools-table td {
-            padding: 1rem;
-            border-bottom: 1px solid #e0e0e0;
-            color: #555;
-        }
-
-        .tools-table tbody tr:hover {
-            background: #f9f9f9;
-        }
-
-        .tools-table tbody tr:last-child td {
-            border-bottom: none;
-        }
-
-        .tool-name {
-            color: #3489ca;
-            font-weight: 500;
-            white-space: nowrap;
-        }
-
-        .links {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 1.5rem;
-            margin-top: 1.5rem;
-        }
-
-        .link-card {
-            display: block;
-            padding: 1.5rem;
-            border: 2px solid #3489ca;
-            border-radius: 4px;
-            text-decoration: none;
-            transition: all 0.2s;
-            background: white;
-        }
-
-        .link-card:hover {
-            background: #f0f7fc;
-            box-shadow: 0 2px 8px rgba(52, 137, 202, 0.2);
-        }
-
-        .link-card h3 {
-            color: #3489ca;
-            font-size: 1.1rem;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-        }
-
-        .link-card p {
-            color: #666;
-            font-size: 0.95rem;
-            margin: 0;
+            border-bottom-color: var(--accent);
         }
 
         .footer {
             background: #f5f5f5;
             padding: 2rem 1rem;
             text-align: center;
-            color: #666;
+            color: var(--muted);
             border-top: 1px solid #e0e0e0;
-            margin-top: 4rem;
+            margin-top: 2rem;
         }
 
         .footer a {
-            color: #3489ca;
+            color: var(--accent);
             text-decoration: none;
         }
 
@@ -274,9 +485,18 @@
                 padding: 2rem 1rem;
             }
 
-            .links,
-            .features {
+            .tool-card-header,
+            .tool-form {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+
+            .fields-grid {
                 grid-template-columns: 1fr;
+            }
+
+            .tool-title {
+                font-size: 0.92rem;
             }
         }
     </style>
@@ -284,7 +504,7 @@
 <body>
     <div class="header">
         <div class="header-content">
-            <img src="{{ logo_url }}" alt="Open Targets Logo" class="header-logo">
+            <img id="logo" alt="Open Targets Logo" class="header-logo">
             <div class="header-text">
                 <h1>Open Targets Platform MCP Server</h1>
                 <p>Model Context Protocol server for target-disease associations and drug discovery data</p>
@@ -302,25 +522,20 @@
 
         <div class="info-box">
             <div class="endpoint-row">
-                <p style="margin: 0;"><strong>MCP Endpoint:</strong> <code id="mcp-endpoint">{{ mcp_url }}</code></p>
-                <button class="copy-button" onclick="copyEndpoint()">Copy</button>
+                <p style="margin: 0;"><strong>MCP Endpoint:</strong> <code id="mcp-endpoint"></code></p>
+                <button class="copy-button" id="copy-endpoint" type="button">Copy</button>
             </div>
-            <p style="margin: 0;"><strong>Version:</strong> {{ version }}</p>
+            <p style="margin: 0;"><strong>Version:</strong> <span id="version"></span></p>
+            <p style="margin: 0;"><strong>Server:</strong> <span id="server-name"></span></p>
         </div>
 
         <div class="section">
             <h2>Tools</h2>
-            <table class="tools-table">
-                <thead>
-                    <tr>
-                        <th>Tool Name</th>
-                        <th>Description</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {{ tools }}
-                </tbody>
-            </table>
+            <p class="tool-intro">
+                Tool forms are generated from the live MCP tool schema. Fill in the fields and execute a tool against the
+                <code>MCP Endpoint</code> above.
+            </p>
+            <div id="tools" class="tools-list"></div>
         </div>
 
         <div class="section">
@@ -340,20 +555,552 @@
         </p>
     </div>
 
+    <script id="bootstrap" type="application/json">{{ bootstrap_json }}</script>
     <script>
-        function copyEndpoint() {
-            const endpointText = document.getElementById('mcp-endpoint').textContent;
-            navigator.clipboard.writeText(endpointText).then(() => {
-                const button = event.target;
-                const originalText = button.textContent;
-                button.textContent = 'Copied!';
+        (function () {
+            "use strict";
+
+            const bootstrap = JSON.parse(document.getElementById("bootstrap").textContent);
+            let nextRpcId = 1;
+            let nextFieldId = 1;
+            let nextFormId = 1;
+
+            function protocolMeta() {
+                return {
+                    "io.modelcontextprotocol/protocolVersion": bootstrap.mcp_protocol_version,
+                    "io.modelcontextprotocol/clientInfo": {
+                        name: "otp-mcp-homepage",
+                        version: bootstrap.version,
+                    },
+                    "io.modelcontextprotocol/clientCapabilities": {},
+                };
+            }
+
+            function parseMcpResponse(text) {
+                const trimmed = text.trim();
+                if (!trimmed) {
+                    throw new Error("Empty MCP response");
+                }
+                if (trimmed.startsWith("{")) {
+                    return JSON.parse(trimmed);
+                }
+                const messages = [];
+                for (const line of trimmed.split(/\r?\n/)) {
+                    if (!line.startsWith("data:")) {
+                        continue;
+                    }
+                    const data = line.slice(5).trim();
+                    if (data) {
+                        messages.push(JSON.parse(data));
+                    }
+                }
+                if (messages.length === 0) {
+                    throw new Error("Invalid MCP response");
+                }
+                return messages[messages.length - 1];
+            }
+
+            async function mcpRequest(method, params) {
+                const headers = {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json, text/event-stream",
+                    "Mcp-Protocol-Version": bootstrap.mcp_protocol_version,
+                    "Mcp-Method": method,
+                };
+                if (method === "tools/call") {
+                    headers["Mcp-Name"] = params.name;
+                }
+                const response = await fetch(bootstrap.mcp_url, {
+                    method: "POST",
+                    headers,
+                    body: JSON.stringify({
+                        jsonrpc: "2.0",
+                        id: nextRpcId++,
+                        method,
+                        params: Object.assign({}, params, { _meta: protocolMeta() }),
+                    }),
+                });
+                const text = await response.text();
+                let payload;
+                try {
+                    payload = parseMcpResponse(text);
+                } catch (error) {
+                    if (!response.ok) {
+                        throw new Error(`MCP HTTP ${response.status}: ${text.slice(0, 500)}`);
+                    }
+                    throw error;
+                }
+                if (!response.ok) {
+                    throw new Error(payload.error?.message ?? `MCP HTTP ${response.status}`);
+                }
+                if (payload.error) {
+                    throw new Error(payload.error.message ?? JSON.stringify(payload.error));
+                }
+                return payload.result;
+            }
+
+            async function callTool(name, args) {
+                return mcpRequest("tools/call", { name, arguments: args });
+            }
+
+            function formatToolResult(result) {
+                if (result && result.structuredContent !== undefined) {
+                    return JSON.stringify(result.structuredContent, null, 2);
+                }
+                if (result && Array.isArray(result.content)) {
+                    const parts = result.content.map((item) => {
+                        if (item && item.type === "text" && typeof item.text === "string") {
+                            return item.text;
+                        }
+                        return JSON.stringify(item, null, 2);
+                    });
+                    if (parts.length === 1) {
+                        try {
+                            return JSON.stringify(JSON.parse(parts[0]), null, 2);
+                        } catch (_error) {
+                            return parts[0];
+                        }
+                    }
+                    return parts.join("\n\n");
+                }
+                return JSON.stringify(result, null, 2);
+            }
+
+            function makeElement(tag, className, text) {
+                const element = document.createElement(tag);
+                if (className) {
+                    element.className = className;
+                }
+                if (text !== undefined) {
+                    element.textContent = text;
+                }
+                return element;
+            }
+
+            function appendWrappedName(element, name) {
+                const parts = name.split("_");
+                parts.forEach((part, index) => {
+                    element.appendChild(document.createTextNode(part));
+                    if (index < parts.length - 1) {
+                        element.appendChild(document.createTextNode("_"));
+                        element.appendChild(document.createElement("wbr"));
+                    }
+                });
+            }
+
+            function resolveSchema(rawSchema) {
+                const schema = rawSchema || {};
+                const branches = schema.anyOf || schema.oneOf;
+                if (Array.isArray(branches)) {
+                    const nonNull = branches.filter((branch) => branch && branch.type !== "null");
+                    if (nonNull.length === 1) {
+                        return Object.assign({}, schema, nonNull[0], {
+                            description: schema.description ?? nonNull[0].description,
+                            default: schema.default ?? nonNull[0].default,
+                        });
+                    }
+                }
+                return schema;
+            }
+
+            function schemaType(schema) {
+                if (schema && typeof schema.type === "string") {
+                    return schema.type;
+                }
+                if (schema && schema.enum) {
+                    return "string";
+                }
+                if (schema && schema.items) {
+                    return "array";
+                }
+                if (schema && (schema.properties || schema.additionalProperties !== undefined)) {
+                    return "object";
+                }
+                return "json";
+            }
+
+            function briefDescription(description) {
+                if (!description) {
+                    return "No description available.";
+                }
+                const period = description.indexOf(".");
+                return period === -1 ? description : description.slice(0, period + 1);
+            }
+
+            function looksLongText(name, description) {
+                const hint = `${name} ${description || ""}`.toLowerCase();
+                return hint.includes("query") || hint.includes("filter") || hint.includes("graphql");
+            }
+
+            function isNumericType(type) {
+                return type === "integer" || type === "number";
+            }
+
+            function convertScalar(value, type) {
+                if (type === "integer") {
+                    const number = Number(value);
+                    if (!Number.isInteger(number)) {
+                        throw new Error(`Value must be an integer: ${value}`);
+                    }
+                    return number;
+                }
+                if (type === "number") {
+                    const number = Number(value);
+                    if (!Number.isFinite(number)) {
+                        throw new Error(`Value must be a number: ${value}`);
+                    }
+                    return number;
+                }
+                return value;
+            }
+
+            function setDefaultValue(control, schema) {
+                const value = schema.default;
+                if (value === undefined || value === null) {
+                    return;
+                }
+                if (control.type === "checkbox") {
+                    control.checked = Boolean(value);
+                } else if (typeof value === "object") {
+                    control.value = JSON.stringify(value, null, 2);
+                } else {
+                    control.value = String(value);
+                }
+            }
+
+            function createField(tool, name, rawSchema, isRequired) {
+                const schema = resolveSchema(rawSchema);
+                const type = schemaType(schema);
+                const field = makeElement("div", "field");
+                const inputId = `tool-field-${nextFieldId++}`;
+                const label = document.createElement("label");
+                label.htmlFor = inputId;
+                label.textContent = name;
+                if (isRequired) {
+                    const mark = makeElement("span", "required-mark", "*");
+                    label.appendChild(mark);
+                }
+                field.appendChild(label);
+
+                const description = schema.description;
+                if (description) {
+                    field.appendChild(makeElement("p", "field-help", description));
+                }
+
+                let control;
+                let kind;
+
+                if (Array.isArray(schema.enum) && schema.enum.length > 0) {
+                    control = document.createElement("select");
+                    control.dataset.valueType = type;
+                    kind = "enum";
+                    if (!isRequired || schema.default === undefined) {
+                        const blank = document.createElement("option");
+                        blank.value = "";
+                        blank.textContent = isRequired ? "Select a value..." : "Not set";
+                        control.appendChild(blank);
+                    }
+                    for (const optionValue of schema.enum) {
+                        const option = document.createElement("option");
+                        option.value = String(optionValue);
+                        option.textContent = String(optionValue);
+                        control.appendChild(option);
+                    }
+                } else if (type === "boolean") {
+                    control = document.createElement("input");
+                    control.type = "checkbox";
+                    kind = "boolean";
+                } else if (isNumericType(type)) {
+                    control = document.createElement("input");
+                    control.type = "number";
+                    control.step = type === "integer" ? "1" : "any";
+                    if (schema.minimum !== undefined) {
+                        control.min = String(schema.minimum);
+                    }
+                    if (schema.maximum !== undefined) {
+                        control.max = String(schema.maximum);
+                    }
+                    kind = "number";
+                } else if (type === "array") {
+                    const items = schema.items || {};
+                    const itemType = schemaType(items);
+                    control = document.createElement("textarea");
+                    control.rows = 3;
+                    field.classList.add("field--wide");
+                    if (["string", "integer", "number"].includes(itemType)) {
+                        kind = "lines";
+                        control.dataset.itemType = itemType;
+                        control.dataset.minItems = String(schema.minItems ?? "");
+                        control.placeholder = "One value per line";
+                        if (schema.description) {
+                            control.setAttribute("aria-describedby", `${inputId}-hint`);
+                        }
+                        const hint = makeElement("p", "field-help", "One value per line.");
+                        hint.id = `${inputId}-hint`;
+                        field.appendChild(hint);
+                    } else {
+                        kind = "json";
+                        control.dataset.jsonType = "array";
+                        control.classList.add("code-input");
+                        control.placeholder = "[]";
+                    }
+                } else if (type === "object") {
+                    control = document.createElement("textarea");
+                    control.rows = 3;
+                    kind = "json";
+                    control.dataset.jsonType = "object";
+                    control.classList.add("code-input");
+                    control.placeholder = "{}";
+                    field.classList.add("field--wide");
+                } else {
+                    if (looksLongText(name, description)) {
+                        control = document.createElement("textarea");
+                        control.rows = 3;
+                        control.classList.add("code-input");
+                        field.classList.add("field--wide");
+                    } else {
+                        control = document.createElement("input");
+                        control.type = "text";
+                    }
+                    kind = "string";
+                }
+
+                control.id = inputId;
+                control.name = name;
+                control.dataset.fieldName = name;
+                control.dataset.kind = kind;
+                control.dataset.required = String(isRequired);
+                control.dataset.fieldLabel = name;
+                setDefaultValue(control, schema);
+                field.appendChild(control);
+                return field;
+            }
+
+            function collectArguments(form) {
+                const args = {};
+                for (const control of form.querySelectorAll("[data-field-name]")) {
+                    const name = control.dataset.fieldName;
+                    const kind = control.dataset.kind;
+                    const required = control.dataset.required === "true";
+                    const label = control.dataset.fieldLabel || name;
+
+                    if (kind === "boolean") {
+                        args[name] = control.checked;
+                        continue;
+                    }
+
+                    const raw = control.value;
+
+                    if (kind === "enum") {
+                        if (raw === "") {
+                            if (required) {
+                                throw new Error(`${label} is required.`);
+                            }
+                            continue;
+                        }
+                        args[name] = convertScalar(raw, control.dataset.valueType);
+                        continue;
+                    }
+
+                    if (raw.trim() === "") {
+                        if (required) {
+                            throw new Error(`${label} is required.`);
+                        }
+                        continue;
+                    }
+
+                    if (kind === "string") {
+                        args[name] = raw;
+                    } else if (kind === "number") {
+                        args[name] = convertScalar(raw, control.step === "1" ? "integer" : "number");
+                    } else if (kind === "lines") {
+                        const lines = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+                        if (lines.length === 0) {
+                            if (required) {
+                                throw new Error(`${label} is required.`);
+                            }
+                            continue;
+                        }
+                        const minItems = Number(control.dataset.minItems || 0);
+                        if (minItems > 0 && lines.length < minItems) {
+                            throw new Error(`${label} requires at least ${minItems} value(s).`);
+                        }
+                        args[name] = lines.map((line) => convertScalar(line, control.dataset.itemType));
+                    } else if (kind === "json") {
+                        let parsed;
+                        try {
+                            parsed = JSON.parse(raw);
+                        } catch (_error) {
+                            throw new Error(`${label} must be valid JSON.`);
+                        }
+                        if (control.dataset.jsonType === "object" && (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))) {
+                            throw new Error(`${label} must be a JSON object.`);
+                        }
+                        if (control.dataset.jsonType === "array" && !Array.isArray(parsed)) {
+                            throw new Error(`${label} must be a JSON array.`);
+                        }
+                        args[name] = parsed;
+                    }
+                }
+                return args;
+            }
+
+            function setResult(panel, status, title, body) {
+                panel.hidden = false;
+                panel.className = "tool-result";
+                if (status === "success") {
+                    panel.classList.add("tool-result--success");
+                } else if (status === "error") {
+                    panel.classList.add("tool-result--error");
+                }
+                panel.querySelector(".result-status").textContent = title;
+                const bodyElement = panel.querySelector(".result-body");
+                bodyElement.textContent = body || "";
+                bodyElement.hidden = !body;
+            }
+
+            function renderTool(tool) {
+                const card = makeElement("article", "tool-card");
+                card.dataset.tool = tool.name;
+
+                const header = makeElement("div", "tool-card-header");
+                const heading = makeElement("div", "tool-card-heading");
+                const title = makeElement("h3", "tool-title");
+                appendWrappedName(title, tool.name);
+                heading.appendChild(title);
+                const descriptionElement = makeElement("p", "tool-description", briefDescription(tool.description));
+                descriptionElement.title = tool.description || "";
+                heading.appendChild(descriptionElement);
+                header.appendChild(heading);
+
+                const tryButton = makeElement("button", "try-button", "Try");
+                tryButton.type = "button";
+                tryButton.setAttribute("aria-label", `Try ${tool.name}`);
+                header.appendChild(tryButton);
+                card.appendChild(header);
+
+                const form = makeElement("form", "tool-form");
+                form.noValidate = true;
+                form.id = `tool-form-${nextFormId++}`;
+                form.hidden = true;
+                tryButton.setAttribute("aria-controls", form.id);
+                tryButton.setAttribute("aria-expanded", "false");
+                const schema = tool.inputSchema || {};
+                const properties = schema.properties || {};
+                const requiredFields = new Set(Array.isArray(schema.required) ? schema.required : []);
+                const fieldsGrid = makeElement("div", "fields-grid");
+
+                const propertyNames = Object.keys(properties);
+                if (propertyNames.length === 0) {
+                    fieldsGrid.appendChild(makeElement("p", "empty-schema", "This tool takes no arguments."));
+                } else {
+                    for (const propertyName of propertyNames) {
+                        fieldsGrid.appendChild(
+                            createField(tool, propertyName, properties[propertyName], requiredFields.has(propertyName)),
+                        );
+                    }
+                }
+                form.appendChild(fieldsGrid);
+
+                const actions = makeElement("div", "actions");
+                const executeButton = makeElement("button", "execute-button", "Execute");
+                executeButton.type = "submit";
+                executeButton.setAttribute("aria-label", `Execute ${tool.name}`);
+                const resetButton = makeElement("button", "secondary-button", "Clear");
+                resetButton.type = "button";
+                actions.appendChild(executeButton);
+                actions.appendChild(resetButton);
+                form.appendChild(actions);
+
+                const resultPanel = makeElement("div", "tool-result");
+                resultPanel.hidden = true;
+                resultPanel.setAttribute("role", "status");
+                resultPanel.setAttribute("aria-live", "polite");
+                const resultStatus = makeElement("p", "result-status");
+                const resultBody = makeElement("pre", "result-body");
+                resultBody.hidden = true;
+                resultPanel.appendChild(resultStatus);
+                resultPanel.appendChild(resultBody);
+                form.appendChild(resultPanel);
+
+                form.addEventListener("submit", async (event) => {
+                    event.preventDefault();
+                    let args;
+                    try {
+                        args = collectArguments(form);
+                    } catch (error) {
+                        setResult(resultPanel, "error", "Invalid input", error instanceof Error ? error.message : String(error));
+                        return;
+                    }
+                    executeButton.disabled = true;
+                    executeButton.textContent = "Running...";
+                    setResult(resultPanel, "loading", `Running ${tool.name}...`, "");
+                    try {
+                        const result = await callTool(tool.name, args);
+                        if (result && result.isError) {
+                            setResult(resultPanel, "error", "Tool returned an error", formatToolResult(result));
+                        } else {
+                            setResult(resultPanel, "success", "Result", formatToolResult(result));
+                        }
+                    } catch (error) {
+                        setResult(resultPanel, "error", "Request failed", error instanceof Error ? error.message : String(error));
+                    } finally {
+                        executeButton.disabled = false;
+                        executeButton.textContent = "Execute";
+                    }
+                });
+
+                resetButton.addEventListener("click", () => {
+                    form.reset();
+                    for (const control of form.querySelectorAll("[data-field-name]")) {
+                        if (control.type !== "checkbox") {
+                            control.value = "";
+                        }
+                    }
+                    resultPanel.hidden = true;
+                });
+
+                tryButton.addEventListener("click", () => {
+                    const shouldOpen = form.hidden;
+                    form.hidden = !shouldOpen;
+                    tryButton.textContent = shouldOpen ? "Close" : "Try";
+                    tryButton.setAttribute("aria-expanded", String(shouldOpen));
+                    card.classList.toggle("tool-card--open", shouldOpen);
+                });
+
+                card.appendChild(form);
+                return card;
+            }
+
+            document.getElementById("logo").src = bootstrap.logo_url;
+            document.getElementById("favicon").href = bootstrap.favicon_url;
+            document.getElementById("mcp-endpoint").textContent = bootstrap.mcp_url;
+            document.getElementById("version").textContent = bootstrap.version;
+            document.getElementById("server-name").textContent = bootstrap.server_name;
+
+            const copyButton = document.getElementById("copy-endpoint");
+            copyButton.addEventListener("click", async () => {
+                const originalText = copyButton.textContent;
+                try {
+                    await navigator.clipboard.writeText(bootstrap.mcp_url);
+                    copyButton.textContent = "Copied!";
+                } catch (_error) {
+                    copyButton.textContent = "Copy failed";
+                }
                 setTimeout(() => {
-                    button.textContent = originalText;
+                    copyButton.textContent = originalText;
                 }, 2000);
-            }).catch(err => {
-                console.error('Failed to copy:', err);
             });
-        }
+
+            const toolsContainer = document.getElementById("tools");
+            if (!Array.isArray(bootstrap.tools) || bootstrap.tools.length === 0) {
+                toolsContainer.appendChild(makeElement("p", "empty-schema", "No tools are registered."));
+            } else {
+                for (const tool of bootstrap.tools) {
+                    toolsContainer.appendChild(renderTool(tool));
+                }
+            }
+        })();
     </script>
 </body>
 </html>
