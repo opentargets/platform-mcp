@@ -8,7 +8,7 @@ authors = [
 ]
 readme = "README.md"
 keywords = ['python']
-requires-python = ">=3.10,<3.14"
+requires-python = ">=3.11,<3.14"
 classifiers = [
     "Intended Audience :: Science/Research",
     "Intended Audience :: Healthcare Industry",
@@ -18,31 +18,28 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Typing :: Typed"
 ]
 dependencies = [
-    "fastmcp==2.13.3",
+    "fastmcp==4.2.6",
     "gql[aiohttp]==4.0.0",
     "pydantic==2.12.5",
     "jq==1.10.0",
-    "typer==0.20.0",
-    "pydantic-settings==2.12.0",
-    "fastapi==0.136.0",
-    "starlette==0.50.0",
+    "starlette==1.0.1",
+    "mcp==2.3.0",
+    "uncalled-for==0.6.3",
 ]
-
-[project.scripts]
-open-targets-platform-mcp = "open_targets_platform_mcp.cli:main"
-otp-mcp = "open_targets_platform_mcp.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/opentargets/open-targets-platform-mcp"
 Repository = "https://github.com/opentargets/open-targets-platform-mcp"
 Documentation = "https://github.com/opentargets/open-targets-platform-mcp"
+
+[project.scripts]
+otp-mcp = "open_targets_platform_mcp.cli:main"
 
 [dependency-groups]
 dev = [
@@ -71,12 +68,12 @@ style = "pep440"
 vcs = "git"
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 120
 
 [tool.ruff.lint]
 select = ["ALL"]
-ignore = ["D100"]
+ignore = ["D100", "B008"]
 
 [tool.ruff.lint.pycodestyle]
 max-doc-length = 80
@@ -92,7 +89,7 @@ testpaths = ["test"]
 asyncio_mode = "auto"
 
 [tool.pyright]
-pythonVersion = "3.10"
+pythonVersion = "3.11"
 pythonPlatform = "All"
 # strict on main code, standard on test to allow private method access
 typeCheckingMode = "standard"

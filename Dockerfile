@@ -45,6 +45,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Expose default HTTP port
 EXPOSE 8000
 
-# Set default command to serve HTTP server
-CMD ["otp-mcp"]
+# otp-mcp launches the packaged fastmcp.json; pass flags at run time
+ENTRYPOINT ["otp-mcp"]
+CMD ["--help"]
 

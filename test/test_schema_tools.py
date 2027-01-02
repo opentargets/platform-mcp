@@ -172,7 +172,7 @@ class TestGetTypeDependencies:
 
 
 class TestCategoriesIntegrity:
-    def test_all_category_types_exist_in_schema(self, graphql_schema, mock_schema_caches):
+    def test_all_category_types_exist_in_schema(self, graphql_schema):
         import json
         from pathlib import Path
 
@@ -191,15 +191,27 @@ class TestCategoriesIntegrity:
         assert missing == [], "Types listed in categories.json are absent from the schema:\n" + "\n".join(missing)
 
     @pytest.mark.asyncio
-    async def test_every_schema_type_is_defined_in_some_category(self, graphql_schema, mock_schema_caches):
-        # A type that is only referenced (never defined) in every category
-        # subschema can't be queried without falling back to
+    async def test_every_schema_type_is_defined_in_some_category(
+        self,
+        graphql_schema,
+    ):
+        # A type that is only referenced (never defined) by every category's
+        # expansion can't be queried without falling back to
         # get_type_dependencies, e.g. when a schema release adds new types
         # that categories.json doesn't seed.
-        from open_targets_platform_mcp.tools.schema.caches import category_subschemas_cache
+        from open_targets_platform_mcp.services.graphql.schema_service import (
+            _build_type_graph,
+            _expand_types,
+            _load_categories,
+        )
+        from open_targets_platform_mcp.settings import Settings
 
-        subschemas = await category_subschemas_cache.get()
-        defined = set().union(*(s.types for s in subschemas.subschemas.values()))
+        graph = _build_type_graph(graphql_schema)
+        depth = Settings().subschema_depth
+        max_depth = None if depth == "exhaustive" else depth
+        defined = set().union(
+            *(_expand_types(category, graph, max_depth) for category in _load_categories().values()),
+        )
         schema_types = {
             name
             for name in graphql_schema.type_map
@@ -207,4 +219,4 @@ class TestCategoriesIntegrity:
         }
 
         undefined = sorted(schema_types - defined)
-        assert undefined == [], "Schema types not defined in any category subschema:\n" + "\n".join(undefined)
+        assert undefined == [], "Schema types not defined in any category expansion:\n" + "\n".join(undefined)

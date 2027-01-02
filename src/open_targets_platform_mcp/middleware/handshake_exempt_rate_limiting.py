@@ -1,20 +1,21 @@
-"""Rate limiting middleware with workarounds for FastMCP quirks."""
+"""Rate limiting middleware that exempts client registration requests."""
 
 from fastmcp.server.middleware.middleware import CallNext, MiddlewareContext
 from fastmcp.server.middleware.rate_limiting import RateLimitingMiddleware
 
-_EXEMPT_METHODS = frozenset({"initialize", "tools/list"})
+# Clients must always be able to register the server and check liveness,
+# so the negotiation requests ("initialize" for the handshake era,
+# "server/discover" for the 2026-07-28 era), tool discovery ("tools/list"),
+# and "ping" are exempt.
+_EXEMPT_METHODS = frozenset({"initialize", "server/discover", "tools/list", "ping"})
 
 
 class HandshakeExemptRateLimitingMiddleware(RateLimitingMiddleware):
-    """RateLimitingMiddleware that exempts certain MCP handshake methods.
+    """RateLimitingMiddleware that never rate limits client registration.
 
-    Workaround for a FastMCP bug where McpError raised during 'initialize'
-    middleware is caught by session.py's validation error handler and
-    incorrectly reported as INVALID_PARAMS to the client.
-
-    Exempting 'initialize' and 'tools/list' to always allow agent clients to
-    register the MCP server.
+    Exempting the negotiation requests ('initialize', 'server/discover'),
+    tool discovery ('tools/list') and liveness checks ('ping') always allows
+    agent clients to register the MCP server.
     """
 
     async def on_request(self, context: MiddlewareContext, call_next: CallNext) -> object:
